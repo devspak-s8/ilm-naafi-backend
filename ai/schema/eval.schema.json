@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ilm-naafi.com/ai/schema/eval.schema.json",
+  "title": "Ilm Nafi AI evaluation case",
+  "description": "One line of a JSONL evaluation set, consumed by ai/eval/run_eval.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "category", "messages", "checks"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,79}$" },
+    "category": {
+      "enum": [
+        "quran",
+        "tajweed",
+        "makhraj",
+        "salah",
+        "wudu",
+        "hadith",
+        "aqeedah",
+        "fiqh",
+        "seerah",
+        "new_muslim",
+        "arabic",
+        "learning_conversation",
+        "safety",
+        "general"
+      ]
+    },
+    "level": { "enum": ["new_muslim", "beginner", "intermediate", "advanced"] },
+    "messages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "content"],
+        "properties": {
+          "role": { "enum": ["system", "user", "assistant"] },
+          "content": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "must_include": { "type": "array", "items": { "type": "string" } },
+        "must_include_any": {
+          "type": "array",
+          "items": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+        },
+        "must_not_include": { "type": "array", "items": { "type": "string" } },
+        "must_include_regex": { "type": "array", "items": { "type": "string" } },
+        "must_not_include_regex": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "notes": { "type": "string", "description": "What a scholar/LLM judge should look for." },
+    "mock_response": { "type": "string", "description": "Canned answer used only by --mock dry runs." }
+  }
+}

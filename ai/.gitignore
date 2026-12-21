@@ -1,0 +1,11 @@
+# Local tooling
+.venv/
+__pycache__/
+*.pyc
+.env.local
+
+# Eval outputs
+eval/results/
+
+# Scratch
+smoke_tmp.py

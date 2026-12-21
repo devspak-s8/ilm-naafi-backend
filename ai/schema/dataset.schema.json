@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ilm-naafi.com/ai/schema/dataset.schema.json",
+  "title": "Ilm Nafi SFT training example",
+  "description": "One line of a JSONL supervised fine-tuning dataset. See ai/validate_dataset.py for the authoritative validator (it also checks chat-turn structure and cross-record rules).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "messages", "metadata"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,79}$",
+      "description": "Stable, unique slug for the example."
+    },
+    "messages": {
+      "type": "array",
+      "minItems": 3,
+      "description": "Chat turns: first system, then alternating user/assistant, ending with assistant.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "content"],
+        "properties": {
+          "role": { "enum": ["system", "user", "assistant"] },
+          "content": { "type": "string", "minLength": 1, "maxLength": 12000 }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "level",
+        "language",
+        "review_status",
+        "sources",
+        "tools_used",
+        "license",
+        "created_at"
+      ],
+      "properties": {
+        "category": {
+          "enum": [
+            "quran",
+            "tajweed",
+            "makhraj",
+            "salah",
+            "wudu",
+            "hadith",
+            "aqeedah",
+            "fiqh",
+            "seerah",
+            "new_muslim",
+            "arabic",
+            "learning_conversation",
+            "general"
+          ]
+        },
+        "level": { "enum": ["new_muslim", "beginner", "intermediate", "advanced"] },
+        "language": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$" },
+        "review_status": { "enum": ["draft", "pending", "approved"] },
+        "reviewed_by": {
+          "type": ["string", "null"],
+          "description": "Required (non-empty) when review_status is approved."
+        },
+        "sources": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Citations for factual religious content (e.g. 'Sahih al-Bukhari 1')."
+        },
+        "tools_used": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Knowledge tools the ideal assistant turn relies on (e.g. hadith.lookup)."
+        },
+        "license": { "type": "string", "minLength": 1 },
+        "created_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}" },
+        "notes": { "type": "string" },
+        "consent": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "source": { "enum": ["authored", "user_consented"] },
+            "consent_id": { "type": "string" }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "review_status": { "const": "approved" } } },
+          "then": { "required": ["reviewed_by"], "properties": { "reviewed_by": { "type": "string", "minLength": 1 } } }
+        }
+      ]
+    }
+  }
+}

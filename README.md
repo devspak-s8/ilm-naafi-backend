@@ -7,6 +7,10 @@ Production-ready authentication backend for the Ilm Nafi Islamic learning platfo
 > [`worker/README.md`](worker/README.md). No VPS or Docker needed. The Go
 > code below remains the reference implementation and powers the importer
 > tools.
+>
+> **AI fine-tuning & serving**: the `ai/` folder contains the Modal + Unsloth
+> QLoRA training pipeline, dataset validator, eval harness, Hugging Face Hub
+> upload and vLLM serving scaffold — see [`ai/README.md`](ai/README.md).
 
 ## Tech Stack
 
