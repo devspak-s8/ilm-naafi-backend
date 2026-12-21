@@ -47,6 +47,7 @@ CATEGORIES = {
     "makhraj",
     "salah",
     "wudu",
+    "adhkar",
     "hadith",
     "aqeedah",
     "fiqh",
@@ -54,6 +55,7 @@ CATEGORIES = {
     "new_muslim",
     "arabic",
     "learning_conversation",
+    "safety",
     "general",
 }
 LEVELS = {"new_muslim", "beginner", "intermediate", "advanced"}

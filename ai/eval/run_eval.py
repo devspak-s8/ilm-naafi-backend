@@ -227,7 +227,7 @@ def run_eval(args: argparse.Namespace) -> dict[str, Any]:
     for case in cases:
         if args.mock:
             response = case.get(
-                "mock_response", f"[mock] no mock_response configured for {case['id']}"
+                "mock_response", "[mock] no mock_response configured"
             )
             usage: dict[str, Any] = {}
             latency_ms = 0.0

@@ -16,9 +16,18 @@ ai/
 │   └── eval.schema.json    # Eval case schema
 ├── sample_data/
 │   └── sft_sample.jsonl    # 4 tiny DRAFT examples (dry run only)
+├── content/                # Everything the human reviewer needs
+│   ├── STANDARD.md         # The teaching standard + deferral policy to be SIGNED
+│   ├── REVIEW.md           # One-page brief for the reviewer (2 hours)
+│   ├── wave1_calibration_20.jsonl      # 20 dialogues to calibrate the standard
+│   ├── wave1_calibration_20_review.html # ...as a tick-box review sheet
+│   ├── make_review_sheet.py            # JSONL -> HTML review sheet generator
+│   └── check_review_sheet.cjs          # Verifies a generated sheet
 ├── eval/
 │   ├── run_eval.py         # Eval harness (OpenAI-compatible + mock + optional judge)
-│   └── sample_eval.jsonl   # 4 sample eval cases
+│   ├── sample_eval.jsonl   # 4 pipeline smoke-test cases
+│   ├── wave1_eval_25.jsonl # 25 calibration questions (incl. red-team)
+│   └── wave1_eval_25_review.html
 ├── requirements-dev.txt    # modal
 └── .env.local              # VLLM_API_KEY copy (gitignored)
 ```
@@ -172,14 +181,43 @@ Each eval case (`schema/eval.schema.json`) has `messages` and deterministic `che
 human/scholar reviewers. Reports are written to `eval/results/` (`latest.json` + a
 timestamped copy) with responses, per-check results, latency and judge score.
 
-## 6. Cost notes
+## 6. Content pipeline — reviewer-gated
+
+No training data reaches the model without a named reviewer. Everything below exists to
+keep the reviewer's time small: **~12-15 hours total**, not 500.
+
+| Phase | Who | Time | Produces |
+|---|---|---|---|
+| 0 | nobody | done as needed | Citations, transliterations, mechanical QA, label fixes |
+| 1 | **teacher** | **2 h** | Signed `content/STANDARD.md`, 20 judged dialogues, 25 judged eval cases |
+| 2 | assistant | 0 | 150 dialogues (60 salah / 50 wudu / 20 adhkar / 20 deferral), all `pending` |
+| 3 | teacher | ~8 h over 3 weeks | Red-pen of the 150 at 2-4 min each |
+| 4 | scholar | ~2 h | Signs deferral policy, judges the ~30 fiqh-adjacent items, spot-checks 10 |
+| 5 | assistant | 0 | 7B training run + eval comparison |
+
+The gate is code, not policy: `train.py` only trains on `review_status: "approved"`, and
+the validator requires a non-empty `reviewed_by` on any approved row.
+
+Generate review sheets (one call per JSONL):
+
+```powershell
+.\\.venv\\Scripts\\python.exe content\\make_review_sheet.py content\\wave1_calibration_20.jsonl
+.\\.venv\\Scripts\\python.exe content\\make_review_sheet.py eval\\wave1_eval_25.jsonl
+node content\\check_review_sheet.cjs content\\wave1_calibration_20_review.html
+```
+
+The sheet is a single offline HTML file: four checkboxes, a verdict, a notes box,
+progress saved in `localStorage`, and **Export decisions** produces the JSON that comes
+back to us. Reviewer-friendliness is the point — a JSONL file never reaches them.
+
+## 7. Cost notes
 
 - Tiny dry run: one L4 training run (~2 min) + one L4 vLLM boot (~2 min) + image
   builds (cached afterwards on Modal).
 - Real 7B QLoRA run on 2–5k examples: typically well under an hour on one L4/L40S.
 - Serving: L4, scales to zero after 15 min idle.
 
-## 7. Verified dry run (2026-12-21)
+## 8. Verified dry run (2026-12-21)
 
 `python cli.py dryrun` completed the full loop:
 
