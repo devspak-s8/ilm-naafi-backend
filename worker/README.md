@@ -122,8 +122,49 @@ Same as the Go backend, plus the dua module which was never wired in Go:
 - `/user/settings` — per-user settings (JSON merge); `timezone` key
   (IANA name, e.g. `Africa/Lagos`) makes adhkar reminders fire on the
   user's local time
-- `/hadith/*` — Sunnah.com content (needs API key)
+- `/hadith/*` — hadith served from the local D1 cache (see below)
 - `/health`, `/ready`
+
+## Hadith cache (Sunnah.com)
+
+Sunnah.com's API terms ask integrators **not** to proxy their API from a production
+app, and to "make your own cache or database to serve your app" instead. So the API is
+used only by an offline importer, and every request is served from D1.
+
+Endpoints (all read from D1, no upstream call):
+
+```
+GET /hadith/collections
+GET /hadith/collections/:collection/books?page=&limit=
+GET /hadith/collections/:collection/books/:book/hadiths?page=&limit=
+GET /hadith/search?q=&collection=&limit=
+GET /hadith/:collection/:hadithNumber
+```
+
+Refresh the cache (monthly, per their guidance):
+
+```bash
+# 1. fetch into chunked SQL (respects their rate limit; resumable)
+export SUNNAH_API_KEY=...            # PowerShell: $env:SUNNAH_API_KEY="..."
+python scripts/import_hadith.py --all --out .hadith-data
+python scripts/import_hadith.py --short --out .hadith-data   # small collections
+
+# 2. apply in filename order
+for f in .hadith-data/*.sql; do
+  npx wrangler d1 execute ilm-naafi-db --remote --file="$f"
+done
+```
+
+Notes:
+
+- `SUNNAH_API_KEY` is a Worker **secret** used only by the importer. It is never sent
+  to clients and never called at request time.
+- Cache tables: `hadith_collections`, `hadith_books`, `hadiths` (migration `0005`).
+- Rows are keyed `collection:book:number`, so re-running is idempotent and refreshes.
+- SQL is chunked by serialised size because D1 rejects statements over ~100 KB and
+  rejects explicit `BEGIN`/`COMMIT`.
+- Until the cache is populated the routes return `503 HADITH_NOT_IMPORTED` — they never
+  fall back to hitting the upstream API.
 
 ## Adhkar reminders & push notifications
 
