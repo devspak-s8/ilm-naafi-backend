@@ -16,6 +16,12 @@ id = "5ba77b14815740bfa9abd4d626c0ee33"
 [[send_email]]
 name = "SEND_EMAIL"
 
+# Workers AI — Llama Guard content-safety classifier for explicit-content blocking.
+[ai]
+binding = "AI"
+# Local `wrangler dev` must call AI remotely; production already does.
+remote = true
+
 # Adhkar reminders run every 10 minutes.
 [triggers]
 crons = ["* * * * *"]
@@ -34,6 +40,8 @@ PBKDF2_ITERATIONS = "100000"
 QURAN_PROVIDER = "quran_foundation"
 QURAN_FOUNDATION_ENV = "production"
 QURAN_PROVIDER_TIMEOUT = "15"
+MODERATION_MODEL = "@cf/meta/llama-guard-3-8b"
+MODERATION_TIMEOUT_MS = "15000"
 PASSKEY_RP_ID = "ilm-naafi.com"
 PASSKEY_RP_NAME = "Ilm Nafi"
 PASSKEY_ORIGIN = "https://ilm-naafi.com"

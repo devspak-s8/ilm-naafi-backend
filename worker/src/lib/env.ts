@@ -1,5 +1,10 @@
 export interface Env {
 	DB: D1Database;
+	/** Cloudflare Workers AI binding, used for content-safety classification. */
+	AI?: Ai;
+	/** Llama Guard model id; override only for a compatible guard model. */
+	MODERATION_MODEL?: string;
+	MODERATION_TIMEOUT_MS?: string;
 	RATE_LIMIT?: KVNamespace;
 	SEND_EMAIL?: SendEmail;
 	JWT_ACCESS_SECRET: string;

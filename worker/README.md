@@ -121,7 +121,9 @@ Same as the Go backend, plus the dua module which was never wired in Go:
   login options/verify, list, delete)
 - `/user/settings` — per-user settings (JSON merge); `timezone` key
   (IANA name, e.g. `Africa/Lagos`) makes adhkar reminders fire on the
-  user's local time
+  user's local time. `explicit_content_filter` (default `true`) controls
+  explicit-content blocking (see below).
+- `/moderation/check` — authenticated explicit-content check (see below)
 - `/hadith/*` — hadith served from the local D1 cache (see below)
 - `/quran/translations/*` — QuranEnc.com translations & tafsirs from D1 (see below)
 - `/hadeeth-enc/*` — HadeethEnc.com explained hadiths from D1 (see below)
@@ -323,6 +325,62 @@ Greenwich meridian) and a UTC fallback for users with no timezone.
 
 Response envelope: `{ "success": true, "data": ... }` /
 `{ "success": false, "error": { "code", "message" } }`.
+
+## Content moderation (explicit-content filter)
+
+Explicit sexual content is blocked in the Worker before it can be shown. The
+current public content (Quran, hadith, adhkar, dua) is curated and does not use
+this filter; it exists for the AI companion and any future user-generated text,
+links or uploads.
+
+- **Engine:** Cloudflare Workers AI Llama Guard 3
+  (`@cf/meta/llama-guard-3-8b`, `[ai] binding = "AI"`) plus local deterministic
+  rules for known adult domains / adult TLDs and clear explicit-solicitation
+  phrases. No external moderation API and no extra key; Workers AI has zero
+  data retention.
+- **Policy**
+  - Child sexual exploitation (`S4`) is always blocked, even if the user
+    switches the filter off.
+  - Sexual content (`S12`) and sex-related crimes (`S3`) are blocked for AI
+    output and user-generated text when the user's `explicit_content_filter`
+    setting is on (default **on**).
+  - AI *input* may contain educational/religious questions (e.g. "Is watching
+    porn haram?"). Clear explicit requests and known adult links are blocked
+    locally; otherwise input flagged `S12`/`S3` is allowed through to the
+    assistant, and its **answer must be checked as `ai_output`** before being
+    sent. Do not stream unmoderated tokens to clients.
+  - Classifier failure fails closed with `503 MODERATION_UNAVAILABLE`; local
+    blocks still work without the model.
+- **Privacy:** blocked text is recorded in `moderation_events` as a SHA-256
+  hash, length, categories and source only — raw submitted text is never stored
+  or logged.
+- **Setting:** `GET /user/settings` returns `explicit_content_filter` (default
+  `true`). `PUT /user/settings` accepts
+  `{ "explicit_content_filter": true|false }`.
+- **Endpoint:** authenticated and rate-limited (10/min per IP by default):
+
+```
+POST /moderation/check
+{ "text": "...", "surface": "ai_input" | "ai_output" | "profile" | "note" | "comment" | "link" | "other" }
+-> { allowed, action, categories?, message? }
+```
+
+  `surface` defaults to `other` (UGC-style: explicit text blocked). Backend
+  routes must call `moderateText()` themselves; `/moderation/check` is for
+  frontend preflight and testing, not a substitute for server-side checks.
+
+Apply the audit table and deploy:
+
+```bash
+npx wrangler d1 execute ilm-naafi-db --remote --file=./migrations/0009_moderation.sql
+npm run deploy
+```
+
+Unit checks (mocked AI + D1, no network):
+
+```bash
+node scripts/check_moderation_unit.mjs
+```
 
 ## Local development
 
