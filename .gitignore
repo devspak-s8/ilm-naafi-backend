@@ -56,3 +56,7 @@ worker/.hadith-data/
 
 # Content cache SQL output / downloads
 worker/.content-data/
+
+# Python
+__pycache__/
+*.pyc
