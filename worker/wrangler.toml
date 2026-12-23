@@ -1,4 +1,4 @@
-name = "ilm-naafi-backend"
+﻿name = "ilm-naafi-backend"
 main = "src/index.ts"
 compatibility_date = "2024-12-05"
 
@@ -18,7 +18,7 @@ name = "SEND_EMAIL"
 
 # Adhkar reminders run every 10 minutes.
 [triggers]
-crons = ["*/10 * * * *"]
+crons = ["* * * * *"]
 
 [vars]
 JWT_ISSUER = "ilm-nafi"

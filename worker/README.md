@@ -123,6 +123,8 @@ Same as the Go backend, plus the dua module which was never wired in Go:
   (IANA name, e.g. `Africa/Lagos`) makes adhkar reminders fire on the
   user's local time
 - `/hadith/*` — hadith served from the local D1 cache (see below)
+- `/prayer/*` — prayer times, Ramadan suhoor/iftar, alert settings (see below)
+- `/quran/khatm` — Quran completion plans and progress
 - `/health`, `/ready`
 
 ## Hadith cache (Sunnah.com)
@@ -165,6 +167,60 @@ Notes:
   rejects explicit `BEGIN`/`COMMIT`.
 - Until the cache is populated the routes return `503 HADITH_NOT_IMPORTED` — they never
   fall back to hitting the upstream API.
+
+## Prayer times, alerts and Ramadan
+
+Calculated locally — no external prayer-time API, no runtime dependency.
+
+```
+GET  /prayer/times?lat=&lon=&tz=&date=&method=&asr=&highLat=&elevation=&imsakOffset=
+GET  /prayer/today                      (auth; uses stored location + timezone)
+PUT  /prayer/settings                   (auth; latitude, longitude, timezone, method, alerts)
+GET  /prayer/ramadan?lat=&lon=&tz=      suhoor (imsak) + iftar (maghrib) + fasting minutes
+
+GET    /quran/khatm                     (auth; plan + today's page range + on_track/behind)
+PUT    /quran/khatm                     { targetDays, startDate? }  resets progress
+POST   /quran/khatm/progress            { completedPages }  (0..604)
+DELETE /quran/khatm
+```
+
+- Methods: `MWL` (default), `ISNA`, `EGYPT`, `MAKKAH`, `KARACHI`.
+- Asr: `standard` (Shafi'i/Maliki/Hanbali) or `hanafi`.
+- High latitude: `middle_of_night` (default), `angle_based`, `one_seventh`, `none`.
+- Times are computed as UTC instants and formatted with `Intl` in the user's IANA
+  timezone, so DST is handled automatically.
+
+**Timezone is mandatory.** `PUT /prayer/settings` requires an IANA `timezone`
+(the frontend can send `Intl.DateTimeFormat().resolvedOptions().timeZone`), and
+`GET /prayer/today` refuses with `400 PRAYER_TIMEZONE_REQUIRED` if it is missing.
+A UTC fallback would silently fire alerts at the wrong local hour, which is worse
+than an error.
+
+### Alerts
+
+The Cron Trigger runs **every minute** (`* * * * *`) and calls `runPrayerAlerts`;
+the adhkar reminder pass is gated to every 10th minute. Two alerts per prayer:
+"N minutes before" (`alerts.beforeMinutes`, default 30, max 120) and "it is time".
+
+- Deduped by `prayer_alert_log (user_id, alert_key)` where
+  `alert_key = "<local date>:<prayer>:<before|adhan>"`, so a retry or a second run
+  in the same minute cannot duplicate a notification.
+- Fires within a 90-second window after the due time, absorbing cron jitter.
+- Users without a valid timezone are skipped rather than alerted wrongly.
+- Push failures are logged and never break the run.
+
+### Verification (do not trust these numbers without re-running)
+
+```bash
+node scripts/check_prayer.mjs      # diffs 144 times against Aladhan
+node scripts/check_ramadan.mjs     # 19 end-to-end checks incl. khatm + auth
+```
+
+Last run: 144/144 prayer times within 3 minutes (77 exact, 65 within 1 min,
+worst 2 min); 19/19 endpoint checks passed; alert firing + dedupe confirmed with
+12 cron triggers producing exactly one notification. The Aladhan diff caught two
+real bugs — a missing longitude correction (times were only correct on the
+Greenwich meridian) and a UTC fallback for users with no timezone.
 
 ## Adhkar reminders & push notifications
 

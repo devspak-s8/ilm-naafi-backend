@@ -1,9 +1,9 @@
-import { Hono } from "hono";
+﻿import { Hono } from "hono";
 import type { MiddlewareHandler } from "hono";
 import type { AppEnv, Env } from "./lib/env";
 import { error, handleError } from "./lib/response";
 import { clientIP } from "./lib/request";
-import { runAdhkarReminders } from "./scheduled";
+import { runAdhkarReminders, runPrayerAlerts } from "./scheduled";
 import { authRoutes } from "./routes/auth";
 import { userRoutes } from "./routes/user";
 import { quranRoutes } from "./routes/quran";
@@ -11,6 +11,7 @@ import { contentRoutes } from "./routes/content";
 import { adhkarRoutes } from "./routes/adhkar";
 import { duaRoutes } from "./routes/dua";
 import { hadithRoutes } from "./routes/hadith";
+import { khatmRoutes, prayerRoutes } from "./routes/prayer";
 import { healthRoutes } from "./routes/health";
 import { notificationRoutes } from "./routes/notifications";
 import { passkeyRoutes } from "./routes/passkeys";
@@ -76,6 +77,8 @@ app.route("/api/v1/quran", contentRoutes);
 app.route("/adhkar", adhkarRoutes);
 app.route("/dua", duaRoutes);
 app.route("/hadith", hadithRoutes);
+app.route("/prayer", prayerRoutes);
+app.route("/quran/khatm", khatmRoutes);
 
 app.notFound((c) => error(c, 404, "NOT_FOUND", "Not found"));
 
@@ -87,6 +90,11 @@ app.onError((err, c) => {
 export default {
 	fetch: app.fetch,
 	async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext) {
-		await runAdhkarReminders(env);
+		// Cron runs every minute for prayer alerts; adhkar reminders only need a
+		// ten-minute cadence, so they are gated to keep the extra runs cheap.
+		await runPrayerAlerts(env);
+		if (new Date().getMinutes() % 10 === 0) {
+			await runAdhkarReminders(env);
+		}
 	},
 } satisfies ExportedHandler<Env>;
