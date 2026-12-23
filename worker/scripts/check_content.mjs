@@ -78,7 +78,7 @@ async function main() {
   const yor = await get("/quran/translations/yoruba_mikail/surahs/1");
   check("yoruba_mikail surah 1 is 7 ayahs", yor.status === 200 && yor.json?.data?.ayahs?.length === 7);
   const yorText = yor.json?.data?.ayahs?.map((a) => a.text).join(" ") || "";
-  check("yoruba text contains Yoruba diacritics", /[ọẹṣáàéèíìóòúùń]/.test(yorText), yorText.slice(0, 60));
+  check("yoruba text contains Yoruba diacritics", /[ọẹṣáàéèíìóòúùń]/u.test(yorText.normalize("NFC")), yorText.slice(0, 60));
 
   const hau = await get("/quran/translations/hausa_gummi/surahs/1");
   check("hausa_gummi surah 1 is 7 ayahs", hau.status === 200 && hau.json?.data?.ayahs?.length === 7);
@@ -131,18 +131,18 @@ async function main() {
   check("hadeeth-enc category 3 (Creed) has content", cat3.status === 200 && (cat3.json?.data?.total ?? 0) > 100, `total=${cat3.json?.data?.total}`);
 
   for (const lang of ["en", "ar", "fr", "ha", "yo"]) {
-    const d = await get(`/hadeeth-enc/hadeeths/1751?language=${lang}`);
+    const d = await get(`/hadeeth-enc/hadeeths/2753?language=${lang}`);
     const h = d.json?.data;
-    check(`hadeeth 1751 in ${lang} has explanation`, d.status === 200 && String(h?.explanation || "").length > 20 && !!h?.hadeeth, `expl=${h?.explanation?.length}`);
+    check(`hadeeth 2753 in ${lang} has explanation`, d.status === 200 && String(h?.explanation || "").length > 20 && !!h?.hadeeth, `expl=${h?.explanation?.length}`);
     if (lang !== "ar") {
-      check(`hadeeth 1751 in ${lang} keeps Arabic original`, String(h?.hadeethAr || "").length > 20 && arabicRe.test(h?.hadeethAr || ""));
+      check(`hadeeth 2753 in ${lang} keeps Arabic original`, String(h?.hadeethAr || "").length > 20 && arabicRe.test(h?.hadeethAr || ""));
     }
-    check(`hadeeth 1751 in ${lang} attribution`, String(h?.source?.attribution || "").includes("Source: HadeethEnc.com") && String(h?.sourceUrl || "").includes(`/${lang}/browse/hadith/1751`));
+    check(`hadeeth 2753 in ${lang} attribution`, String(h?.source?.attribution || "").includes("Source: HadeethEnc.com") && String(h?.sourceUrl || "").includes(`/${lang}/browse/hadith/2753`));
   }
-  const enH = await get("/hadeeth-enc/hadeeths/1751?language=en");
-  check("hadeeth 1751 hints parsed as array", Array.isArray(enH.json?.data?.hints) && enH.json.data.hints.length > 0, `n=${enH.json?.data?.hints?.length}`);
-  const arH = await get("/hadeeth-enc/hadeeths/1751?language=ar");
-  check("hadeeth 1751 ar has reference", typeof arH.json?.data?.reference === "string" && arH.json.data.reference.length > 20);
+  const enH = await get("/hadeeth-enc/hadeeths/2753?language=en");
+  check("hadeeth 2753 hints parsed as array", Array.isArray(enH.json?.data?.hints) && enH.json.data.hints.length > 0, `n=${enH.json?.data?.hints?.length}`);
+  const arH = await get("/hadeeth-enc/hadeeths/2753?language=ar");
+  check("hadeeth 2753 ar has reference", typeof arH.json?.data?.reference === "string" && arH.json.data.reference.length > 20);
 
   const srch = await get("/hadeeth-enc/search?language=en&q=prayer");
   check("hadeeth-enc search 'prayer' (en)", srch.status === 200 && (srch.json?.data?.data?.length ?? 0) > 0, `n=${srch.json?.data?.data?.length}`);
@@ -150,7 +150,7 @@ async function main() {
   check("hadeeth-enc search 'Ramadan' (yo)", srchYo.status === 200 && (srchYo.json?.data?.data?.length ?? 0) > 0, `n=${srchYo.json?.data?.data?.length}`);
   const shortQ = await get("/hadeeth-enc/search?language=en&q=ab");
   check("hadeeth-enc search rejects short query", shortQ.status === 400);
-  const badLang = await get("/hadeeth-enc/hadeeths/1751?language=de");
+  const badLang = await get("/hadeeth-enc/hadeeths/2753?language=de");
   check("hadeeth-enc unavailable language 404", badLang.status === 404);
   const missingH = await get("/hadeeth-enc/hadeeths/99999999?language=en");
   check("hadeeth-enc missing hadith 404", missingH.status === 404);
