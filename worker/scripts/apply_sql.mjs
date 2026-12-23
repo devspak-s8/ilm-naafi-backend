@@ -2,7 +2,7 @@
  * Apply generated SQL files to remote D1, resumably.
  *
  * Usage:
- *   node scripts/apply_sql.mjs <dir> [--only prefix] [--from n] [--to n] [--shard i/n] [--state file]
+ *   node scripts/apply_sql.mjs <dir> [--only prefix] [--from n] [--to n] [--shard i/n] [--state file] [--files a.sql,b.sql]
  *
  * Tracks finished files in <dir>/applied.json (filename -> byte size), so a
  * crash, timeout or server restart resumes where it stopped. Every generated
@@ -17,7 +17,7 @@ const DB = "ilm-naafi-db";
 const root = path.resolve(import.meta.dirname, "..");
 
 const args = process.argv.slice(2);
-const flagValues = new Set(["--state", "--only", "--from", "--to", "--shard"]);
+const flagValues = new Set(["--state", "--only", "--from", "--to", "--shard", "--files"]);
 let dirArg = null;
 for (let i = 0; i < args.length; i += 1) {
   if (flagValues.has(args[i])) {
@@ -39,6 +39,11 @@ const stateFile = stateArg > -1 ? path.resolve(root, args[stateArg + 1]) : path.
 
 const onlyArg = args.indexOf("--only");
 const only = onlyArg > -1 ? args[onlyArg + 1] : null;
+const filesArg = args.indexOf("--files");
+const includeFiles =
+  filesArg > -1
+    ? new Set(args[filesArg + 1].split(",").map((f) => f.trim()).filter(Boolean))
+    : null;
 const fromArg = args.indexOf("--from");
 const fromIdx = fromArg > -1 ? Number(args[fromArg + 1]) : 0;
 const toArg = args.indexOf("--to");
@@ -61,6 +66,7 @@ const files = fs
   .filter((f) => f.endsWith(".sql"))
   .filter((f) => !f.startsWith("alert_") && !f.startsWith("cleanup"))
   .filter((f) => (only ? f.startsWith(only) : true))
+  .filter((f) => (includeFiles ? includeFiles.has(f) : true))
   .sort()
   .filter((_, i) => {
     if (shard) {

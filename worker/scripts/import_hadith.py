@@ -216,14 +216,15 @@ def build_statements(
 
 
 def hadith_values(
-    collection: str, row: dict[str, Any], title_en: str, now: str
+    collection: str, row: dict[str, Any], title_en: str, now: str, row_id: str | None = None
 ) -> str:
     entries = row.get("hadith") or []
     english = next((e for e in entries if e.get("lang") == "en"), None)
     arabic = next((e for e in entries if e.get("lang") == "ar"), None)
     book_number = str(row.get("bookNumber"))
     number = str(row.get("hadithNumber"))
-    row_id = f"{collection}:{book_number}:{number}"
+    if row_id is None:
+        row_id = f"{collection}:{book_number}:{number}"
     grades = None
     if english and english.get("grades"):
         grades = json.dumps(english["grades"], ensure_ascii=False)
@@ -324,6 +325,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         pending: list[str] = []
         index = 0
+        seen_ids: dict[str, int] = {}
         for book in books:
             book_number = str(book.get("bookNumber"))
             key_ = f"{collection}:{book_number}"
@@ -331,11 +333,17 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             rows = fetch_book_hadiths(client, collection, book_number, limit=args.page_size)
             request_count += 1
-            values = [
-                hadith_values(collection, row, title_en, now)
-                for row in rows
-                if row.get("hadith")
-            ]
+            values: list[str] = []
+            for row in rows:
+                if not row.get("hadith"):
+                    continue
+                # Some narrations share a hadith number inside the same book
+                # (different chains/texts). Keep every one: suffix 2nd+ rows.
+                base_id = f"{collection}:{row.get('bookNumber')}:{row.get('hadithNumber')}"
+                occurrence = seen_ids.get(base_id, 0) + 1
+                seen_ids[base_id] = occurrence
+                row_id = base_id if occurrence == 1 else f"{base_id}#{occurrence}"
+                values.append(hadith_values(collection, row, title_en, now, row_id))
             # Chunk by serialised size, not row count: some hadith bodies are very
             # long, so a fixed row count could produce a statement over D1's limit.
             buffer: list[str] = []

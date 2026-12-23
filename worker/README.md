@@ -157,6 +157,8 @@ python scripts/import_hadith.py --short --out .hadith-data   # small collections
 node scripts/apply_sql.mjs .hadith-data
 # parallel shards if you want it faster (disjoint files, one state file each):
 #   node scripts/apply_sql.mjs .hadith-data --shard 0/3 --state .hadith-data/applied.shard0of3.json
+# apply only specific repaired files:
+#   node scripts/apply_sql.mjs .hadith-data --files tirmidhi_009.sql,tirmidhi_010.sql
 ```
 
 Notes:
@@ -165,8 +167,15 @@ Notes:
   to clients and never called at request time.
 - Cache tables: `hadith_collections`, `hadith_books`, `hadiths` (migration `0005`).
 - Rows are keyed `collection:book:number`, so re-running is idempotent and refreshes.
+  A handful of Sunnah.com narrations repeat a number inside one book with a different
+  chain/text; those keep every row with `#2`, `#3` id suffixes instead of overwriting.
+- One source record (`muslim:44:2525 a`) has no English translation upstream; it is
+  stored with its Arabic and `NULL` English rather than inventing text.
 - SQL is chunked by serialised size because D1 rejects statements over ~100 KB and
   rejects explicit `BEGIN`/`COMMIT`.
+- If an older SQL batch was generated before duplicate suffixes existed, run
+  `python scripts/fix_duplicate_hadith_ids.py`, then apply the printed files with
+  `node scripts/apply_sql.mjs .hadith-data --files <list>`.
 - Until the cache is populated the routes return `503 HADITH_NOT_IMPORTED` — they never
   fall back to hitting the upstream API.
 
