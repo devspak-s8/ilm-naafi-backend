@@ -11,6 +11,8 @@ import { contentRoutes } from "./routes/content";
 import { adhkarRoutes } from "./routes/adhkar";
 import { duaRoutes } from "./routes/dua";
 import { hadithRoutes } from "./routes/hadith";
+import { hadeethEncRoutes } from "./routes/hadeethenc";
+import { quranEncRoutes } from "./routes/quranenc";
 import { khatmRoutes, prayerRoutes } from "./routes/prayer";
 import { healthRoutes } from "./routes/health";
 import { notificationRoutes } from "./routes/notifications";
@@ -72,11 +74,15 @@ app.route("/auth/passkeys", passkeyRoutes);
 app.route("/user", userRoutes);
 app.route("/user", settingsRoutes);
 app.route("/notifications", notificationRoutes);
+// Register the translation/tafsir routes before /quran so they are not caught
+// by quranRoutes' protected sub-router.
+app.route("/quran/translations", quranEncRoutes);
 app.route("/quran", quranRoutes);
 app.route("/api/v1/quran", contentRoutes);
 app.route("/adhkar", adhkarRoutes);
 app.route("/dua", duaRoutes);
 app.route("/hadith", hadithRoutes);
+app.route("/hadeeth-enc", hadeethEncRoutes);
 app.route("/prayer", prayerRoutes);
 app.route("/quran/khatm", khatmRoutes);
 

@@ -53,3 +53,6 @@ worker/dist/
 
 # Hadith cache SQL output
 worker/.hadith-data/
+
+# Content cache SQL output / downloads
+worker/.content-data/

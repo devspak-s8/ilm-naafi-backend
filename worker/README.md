@@ -123,6 +123,8 @@ Same as the Go backend, plus the dua module which was never wired in Go:
   (IANA name, e.g. `Africa/Lagos`) makes adhkar reminders fire on the
   user's local time
 - `/hadith/*` — hadith served from the local D1 cache (see below)
+- `/quran/translations/*` — QuranEnc.com translations & tafsirs from D1 (see below)
+- `/hadeeth-enc/*` — HadeethEnc.com explained hadiths from D1 (see below)
 - `/prayer/*` — prayer times, Ramadan suhoor/iftar, alert settings (see below)
 - `/quran/khatm` — Quran completion plans and progress
 - `/health`, `/ready`
@@ -151,10 +153,10 @@ export SUNNAH_API_KEY=...            # PowerShell: $env:SUNNAH_API_KEY="..."
 python scripts/import_hadith.py --all --out .hadith-data
 python scripts/import_hadith.py --short --out .hadith-data   # small collections
 
-# 2. apply in filename order
-for f in .hadith-data/*.sql; do
-  npx wrangler d1 execute ilm-naafi-db --remote --file="$f"
-done
+# 2. apply (resumable; tracks finished files in .hadith-data/applied.json)
+node scripts/apply_sql.mjs .hadith-data
+# parallel shards if you want it faster (disjoint files, one state file each):
+#   node scripts/apply_sql.mjs .hadith-data --shard 0/3 --state .hadith-data/applied.shard0of3.json
 ```
 
 Notes:
@@ -167,6 +169,81 @@ Notes:
   rejects explicit `BEGIN`/`COMMIT`.
 - Until the cache is populated the routes return `503 HADITH_NOT_IMPORTED` — they never
   fall back to hitting the upstream API.
+
+## QuranEnc & HadeethEnc content (IslamHouse.com partnership)
+
+Content from the IslamHouse.com family (QuranEnc.com — Quran translations & tafsir;
+HadeethEnc.com — explained hadiths) is cached in D1 under their terms of use:
+
+- Text is shown **verbatim and in full** (never shortened, never AI-rewritten; the
+  AI rule is search/quote with source, never translate/summarise/rephrase).
+- Every response carries `source.attribution` with the exact credit line and version:
+  - `Source: QuranEnc.com — <publication>, version <v>`
+  - Al-Mukhtasar is credited to **Tafsir Center for Quranic Studies**, not QuranEnc.
+  - At-Tafsir Al-Muyassar is credited to **King Fahd Complex**.
+  - HadeethEnc: `Source: HadeethEnc.com`; per-hadeeth link
+    `https://hadeethenc.com/<lang>/browse/hadith/<id>`; `ar_version` kept per row.
+- Versions change when a translation is corrected: **re-check the latest version
+  before each release** and report any error to the publisher by email.
+- Content stays free to users; nothing here calls QuranEnc/HadeethEnc at request time.
+
+### Endpoints
+
+```
+GET /quran/translations?language=&kind=translation|tafsir
+GET /quran/translations/:key/surahs/:surah[?withArabic=0]
+GET /quran/translations/:key/surahs/:surah/ayahs/:ayah
+
+GET /hadeeth-enc/languages
+GET /hadeeth-enc/categories?language=en
+GET /hadeeth-enc/hadeeths?language=en&category_id=&page=&per_page=
+GET /hadeeth-enc/search?language=en&q=&limit=
+GET /hadeeth-enc/hadeeths/:id?language=en
+```
+
+### What is imported
+
+- QuranEnc (all 6,236 ayat each, migration `0007`/`0008`):
+  - English: `english_rwwad` 1.0.22, `english_saheeh` 1.1.2, `english_hilali_khan` 1.1.3,
+    `english_yacob` 1.0.2
+  - French: `french_rashid` 1.0.6, `french_hameedullah` 1.0.5, `french_montada` 1.0.0
+  - Yoruba: `yoruba_mikail` 1.0.11 · Hausa: `hausa_gummi` 1.2.3
+  - Tafsir (Arabic): `arabic_yaseer` 1.0.22, `arabic_nafahat` 1.0.0,
+    `arabic_moyassar` 1.0.1, `arabic_mokhtasar` 1.0.0 · French: `french_mokhtasar` 1.0.0
+  - Uthmanic Hafs Arabic text from `Hafs_20.zip` (`quranenc_arabic_text`) accompanies
+    every translation so the Arabic and translation always match on the same ayah.
+- HadeethEnc (migration `0007`): Arabic 3,582 · English 2,328 · French 1,790 ·
+  Hausa 1,753 · Yoruba 406 hadeeths with explanations, grades, attribution and hints.
+
+Not imported (deliberately): `english_waleed` (publisher marks "in progress, not
+complete" — 3,675/6,236 ayat empty) and `arabic_saadi` (not in QuranEnc's API or
+SQLite exports; hosted separately).
+
+### Refresh
+
+```bash
+# download/extract the bulk SQLite zips into .content-data/quranenc/<key>/
+# (https://quranenc.com/downloads/sqlite/<key>.zip) and Hafs_20.zip,
+# and HadeethEnc per-language zips into .content-data/hadeethenc/<lang>.zip
+# (https://hadeethenc.com/en/browse/download/<lang>/sqlite)
+python scripts/import_quranenc.py          # emits .content-data/sql_quranenc/*.sql
+python scripts/import_hadeethenc.py        # emits .content-data/sql_hadeethenc/*.sql
+node scripts/apply_sql.mjs .content-data/sql_quranenc
+node scripts/apply_sql.mjs .content-data/sql_hadeethenc
+```
+
+`apply_sql.mjs` is idempotent and resumable (hashes each file in `applied.json`;
+supports `--shard i/n --state <file>` for parallel shards). Importer scripts re-check
+the live QuranEnc version list and warn if a configured version is stale.
+
+A channel with no import yet returns `503 QURANENC_NOT_IMPORTED` /
+`503 HADEETHENC_NOT_IMPORTED`; never an upstream call.
+
+### Verification
+
+```bash
+$env:NODE_OPTIONS="--dns-result-order=ipv4first"; node scripts/check_content.mjs
+```
 
 ## Prayer times, alerts and Ramadan
 
