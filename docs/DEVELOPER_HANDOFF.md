@@ -436,7 +436,7 @@ Migrations `0001`–`0011` are applied to production.
 | `quran_surahs` / `quran_ayahs` | **114 / 6,236** |
 | `quran_reciters` / `quran_audio` | 0 / 0 (provider-based audio; use Quran Foundation) |
 | `duas` | **67** (all with source reference) |
-| `scholarships` | **16** (curated, verified 24 Dec 2026) |
+| `scholarships` | **50** (curated, verified 24 Dec 2026) |
 | `users` | 3 |
 
 The app's Quran content comes from Quran Foundation + QuranEnc; local surah/ayah text is also populated from QuranEnc Hafs for the `/quran` routes and bookmarks/progress. Adhkar and dua content are populated (Hisnul Muslim); recitation audio remains provider-based.
@@ -765,7 +765,7 @@ Required order of work:
 | AI moderation integration | The filter is ready; it must be called on input/output once the AI route exists. |
 | Quran Foundation search | Pending approval of the `search` scope. |
 | Dua content | **Fixed 24 Dec 2026:** 67 sourced duas across 9 categories live. |
-| Scholarship directory | 16 curated funding opportunities live from official provider pages. Deadlines and links must be re-verified at least monthly; records with annual/variable windows intentionally have no invented `deadline_date`. |
+| Scholarship directory | 50 curated funding opportunities live from official provider pages. Deadlines and links must be re-verified at least monthly; records with annual/variable windows intentionally have no invented `deadline_date`. |
 | Local Quran/audio tables | `quran_surahs` (114) and `quran_ayahs` (6,236) **seeded 24 Dec 2026** from QuranEnc Hafs. `quran_reciters`/`quran_audio` remain provider-based (0 local); use Quran Foundation/QuranEnc for translations, tafsir and audio. |
 | Adhkar completion date | **Fixed 24 Dec 2026:** completion/today/history use user timezone from settings, matching reminders. |
 | Email links | **Fixed 24 Dec 2026:** GET `/auth/verify-email` and GET `/auth/reset-password` now serve browser pages; reset form posts to the API. JSON POST endpoints unchanged for the app. |
