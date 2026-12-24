@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ilm Nafi — Brand &amp; Design Brief</title>
+<meta name="author" content="Ilm Nafi">
+<meta name="description" content="Brand and design brief for the Ilm Nafi graphic designer.">
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: #1C2A22;
+    background: #ffffff;
+    font-size: 10.5pt;
+    line-height: 1.5;
+  }
+  .page {
+    width: 210mm;
+    height: 297mm;
+    overflow: hidden;
+    position: relative;
+    page-break-after: always;
+    background: #F7F4EC;
+    padding: 16mm 17mm 15mm 17mm;
+  }
+  .page:last-child { page-break-after: auto; }
+  .page.dark { background: #0E3B2E; color: #F7F4EC; }
+  .page.dark .eyebrow, .page.dark .muted { color: #B8CBBE; }
+  .page.dark h1, .page.dark h2, .page.dark h3 { color: #F7F4EC; }
+  .footer {
+    position: absolute;
+    left: 17mm; right: 17mm; bottom: 7mm;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 7.2pt; letter-spacing: 0.12em; text-transform: uppercase;
+    color: #738278;
+    border-top: 0.5pt solid rgba(28,42,34,0.18);
+    padding-top: 2.5mm;
+  }
+  .dark .footer { color: #AFC6B7; border-top-color: rgba(247,244,236,0.22); }
+  .eyebrow { font-size: 7.5pt; letter-spacing: 0.18em; text-transform: uppercase; color: #6F8F7A; font-weight: 700; }
+  h1, h2, h3, h4 { margin: 0; font-weight: 500; }
+  h1, h2 { font-family: Georgia, "Times New Roman", serif; letter-spacing: -0.02em; }
+  h1 { font-size: 35pt; line-height: 1.04; }
+  h2 { font-size: 24pt; line-height: 1.12; }
+  h3 { font-size: 13pt; line-height: 1.25; font-weight: 700; }
+  h4 { font-size: 9.5pt; line-height: 1.3; text-transform: uppercase; letter-spacing: 0.1em; }
+  p { margin: 0 0 3.2mm 0; }
+  .lead { font-size: 13pt; line-height: 1.55; color: #2A4434; }
+  .muted { color: #637568; }
+  .gold { color: #A8841B; }
+  .small { font-size: 8.5pt; line-height: 1.45; }
+  .tiny { font-size: 7.5pt; line-height: 1.4; }
+  .rule { height: 1px; background: rgba(28,42,34,0.18); margin: 5mm 0; }
+  .dark .rule { background: rgba(247,244,236,0.18); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3.5mm; }
+  .card { background: #ffffff; border: 0.7pt solid #D9E2DA; border-radius: 3mm; padding: 5mm; }
+  .card.tint { background: #EEF4EF; }
+  .card.gold-tint { background: #F5EFDD; border-color: #E6D8AE; }
+  .dark .card { background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.16); }
+  .kicker-box { background: #0E3B2E; color: #F7F4EC; border-radius: 3mm; padding: 5mm 6mm; }
+  .kicker-box .eyebrow { color: #D8C17A; }
+  .list { margin: 0; padding-left: 4.5mm; }
+  .list li { margin-bottom: 1.7mm; }
+  .list.tight li { margin-bottom: 1mm; }
+  .label { font-size: 7.2pt; text-transform: uppercase; letter-spacing: 0.12em; color: #6F8F7A; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; vertical-align: top; padding: 2.6mm 2mm; border-bottom: 0.6pt solid #D5DED7; }
+  th { font-size: 7.2pt; text-transform: uppercase; letter-spacing: 0.1em; color: #6F8F7A; font-weight: 700; }
+  td { font-size: 9pt; }
+  td:first-child, th:first-child { padding-left: 0; }
+  td:last-child, th:last-child { padding-right: 0; }
+  .tag { display: inline-block; padding: 1.2mm 2.6mm; border-radius: 10mm; background: #E4EEE6; font-size: 7.5pt;
+         letter-spacing: 0.04em; margin: 1mm 1.2mm 0 0; color: #244C35; }
+  .tag.gold { background: #F1E5BF; color: #6B5510; }
+  .big-quote { font-family: Georgia, "Times New Roman", serif; font-size: 24pt; line-height: 1.2; letter-spacing: -0.02em; margin: 6mm 0; }
+  .arabic { font-family: "Traditional Arabic", "Arabic Typesetting", "Segoe UI", serif; direction: rtl; }
+  .cover { display: flex; flex-direction: column; justify-content: space-between; padding: 17mm; }
+  .cover .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .cover .center { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 8mm; }
+  .cover .mark { width: 72mm; height: 72mm; margin-bottom: 9mm; }
+  .cover .wordmark { font-family: "Segoe UI", Arial, sans-serif; font-size: 27pt; letter-spacing: 0.42em; font-weight: 600; margin-left: 0.42em; }
+  .cover .arabic-name { font-family: "Traditional Arabic", "Arabic Typesetting", serif; font-size: 33pt; margin-top: 5mm; color: #E7D18D; }
+  .cover .tagline { font-family: Georgia, "Times New Roman", serif; font-size: 15pt; margin-top: 5mm; color: #E8E2D2; }
+  .cover .bottom { display: flex; justify-content: space-between; align-items: flex-end; font-size: 7.5pt; letter-spacing: 0.12em; text-transform: uppercase; color: #B8CBBE; }
+  .cover .badge { border: 0.7pt solid rgba(247,244,236,0.35); padding: 2.2mm 3.6mm; border-radius: 10mm; }
+  .cover-pattern { position: absolute; inset: 0; opacity: 0.22; pointer-events: none;
+    background-image:
+      radial-gradient(circle at 18% 20%, rgba(201,162,39,0.35) 0, rgba(201,162,39,0) 28%),
+      radial-gradient(circle at 82% 80%, rgba(111,143,122,0.35) 0, rgba(111,143,122,0) 32%);
+  }
+  .cover-grid { position: absolute; inset: 0; opacity: 0.10; pointer-events: none;
+    background-image: linear-gradient(#F7F4EC 1px, transparent 1px), linear-gradient(90deg, #F7F4EC 1px, transparent 1px);
+    background-size: 18mm 18mm;
+    transform: rotate(8deg) scale(1.25);
+  }
+  .cover > * { position: relative; }
+  .swatch { height: 24mm; border-radius: 2.5mm; position: relative; border: 0.5pt solid rgba(0,0,0,0.06); }
+  .swatch span { position: absolute; left: 3mm; bottom: 2.5mm; font-size: 7.3pt; letter-spacing: 0.05em; font-weight: 700; }
+  .palette { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3mm; margin: 4mm 0 5mm; }
+  .palette .meta { font-size: 7.3pt; color: #54675A; margin-top: 1.5mm; }
+  .type-display { font-family: Georgia, "Times New Roman", serif; font-size: 31pt; line-height: 1.02; letter-spacing: -0.02em; }
+  .type-body { font-family: "Segoe UI", Arial, sans-serif; font-size: 11pt; }
+  .type-arabic { font-family: "Traditional Arabic", "Arabic Typesetting", serif; direction: rtl; font-size: 30pt; line-height: 1.35; }
+  .pill-row { display: flex; gap: 2mm; flex-wrap: wrap; margin: 2mm 0 4mm; }
+  .pill { padding: 1.5mm 3mm; border-radius: 10mm; background: #E6EFE7; font-size: 8pt; color: #244C35; }
+  .dark .pill { background: rgba(255,255,255,0.12); color: #F7F4EC; }
+  .split { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 8mm; }
+  .avoid { border-left: 2.5pt solid #B65A48; background: #FBF0ED; padding: 4mm 4.5mm; border-radius: 0 2mm 2mm 0; }
+  .do { border-left: 2.5pt solid #4B8262; background: #EDF5EF; padding: 4mm 4.5mm; border-radius: 0 2mm 2mm 0; }
+  .metric { display: flex; align-items: baseline; gap: 2.5mm; margin-bottom: 3mm; }
+  .metric b { font-family: Georgia, serif; font-size: 22pt; font-weight: 500; color: #0E3B2E; }
+  .metric span { font-size: 8pt; color: #637568; }
+  .persona { border-top: 1.2pt solid #0E3B2E; padding-top: 3mm; }
+  .persona h3 { margin-bottom: 2mm; }
+  .persona .who { font-size: 8pt; color: #6F8F7A; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 2mm; }
+  .page-title { display: flex; justify-content: space-between; align-items: baseline; gap: 6mm; margin-bottom: 6mm; }
+  .page-title .num { font-family: Georgia, serif; font-size: 10pt; color: #A8841B; }
+  .callout { background: #0E3B2E; color: #F7F4EC; border-radius: 3mm; padding: 5mm 6mm; }
+  .callout .label { color: #D8C17A; }
+  .callout p:last-child { margin-bottom: 0; }
+  .checklist { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 7mm; }
+  .check { display: flex; gap: 2.5mm; font-size: 8.7pt; line-height: 1.4; margin-bottom: 1.6mm; }
+  .box { display: inline-block; width: 3.4mm; height: 3.4mm; border: 0.8pt solid #6F8F7A; border-radius: 0.7mm; flex: 0 0 auto; margin-top: 0.6mm; }
+  .logo-area { background: #0E3B2E; border-radius: 3mm; padding: 10mm; display: flex; align-items: center; justify-content: center; }
+  .logo-area svg { width: 92mm; height: auto; }
+  .deliverable td { font-size: 8.3pt; }
+  .no-break { break-inside: avoid; }
+  @media print { .page { break-after: page; } }
+</style>
+</head>
+<body>
+
+<!-- ============================ COVER ============================ -->
+<section class="page dark cover">
+  <div class="cover-pattern"></div>
+  <div class="cover-grid"></div>
+  <div class="top">
+    <div>
+      <div class="eyebrow" style="color:#D8C17A">Brand &amp; Design Brief</div>
+      <div class="small" style="margin-top:2mm;color:#B8CBBE">Prepared for the graphic designer</div>
+    </div>
+    <div class="badge">Version 1.0 · 24 Dec 2026</div>
+  </div>
+
+  <div class="center">
+    <svg class="mark" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Ilm Nafi direction mark">
+      <circle cx="110" cy="110" r="94" stroke="#C9A227" stroke-width="2" stroke-dasharray="8 10" opacity="0.75"/>
+      <path d="M58 137C76 124 93 119 110 128C127 119 144 124 162 137V157C144 146 127 141 110 150C93 141 76 146 58 157V137Z" fill="#F7F4EC"/>
+      <path d="M63 137C79 126 94 122 110 130V151C94 143 79 146 63 156V137Z" fill="#E8E2D2"/>
+      <path d="M157 137C141 126 126 122 110 130V151C126 143 141 146 157 156V137Z" fill="#F7F4EC"/>
+      <path d="M110 128C103 116 104 104 110 93C116 104 117 116 110 128Z" fill="#C9A227"/>
+      <path d="M110 117C107 111 108 105 110 100C112 105 113 111 110 117Z" fill="#F7F4EC"/>
+      <path d="M110 76V86" stroke="#C9A227" stroke-width="2" stroke-linecap="round"/>
+      <path d="M83 86L90 92" stroke="#C9A227" stroke-width="2" stroke-linecap="round"/>
+      <path d="M137 86L130 92" stroke="#C9A227" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <div class="wordmark">ILM NAFI</div>
+    <div class="arabic-name">علم نافع</div>
+    <div class="tagline">Beneficial knowledge, one calm step at a time.</div>
+  </div>
+
+  <div class="bottom">
+    <div>Brand identity · App icon · Landing page · Social kit</div>
+    <div>Confidential</div>
+  </div>
+</section>
+
+<!-- ============================ 01 AT A GLANCE ============================ -->
+<section class="page">
+  <div class="page-title">
+    <div>
+      <div class="eyebrow">01 · Brand at a glance</div>
+      <h1 style="font-size:30pt;margin-top:2mm">The short version</h1>
+    </div>
+    <div class="num">01</div>
+  </div>
+
+  <p class="lead" style="max-width:155mm">Ilm Nafi is a calm, trustworthy Islamic learning companion for people who want to learn Arabic, pray on time, and build a daily connection with the Quran — without pressure, shame, or overwhelming jargon.</p>
+
+  <div class="grid2" style="margin-top:7mm">
+    <div>
+      <table>
+        <tr><th style="width:35mm">Brand name</th><td><strong>Ilm Nafi</strong></td></tr>
+        <tr><th>Arabic</th><td><span class="arabic" style="font-size:17pt">علم نافع</span></td></tr>
+        <tr><th>Meaning</th><td>“Beneficial knowledge”</td></tr>
+        <tr><th>Category</th><td>Islamic learning &amp; daily practice app</td></tr>
+        <tr><th>Primary audience</th><td>Beginner Muslims, 18–40, mobile-first</td></tr>
+        <tr><th>Languages</th><td>English, Arabic, French, Yoruba, Hausa</td></tr>
+      </table>
+    </div>
+    <div>
+      <table>
+        <tr><th style="width:35mm">Web domain</th><td><strong>ilm-naafi.com</strong><br><span class="tiny muted">Frontend not yet live at time of brief</span></td></tr>
+        <tr><th>App</th><td>Flutter · Android &amp; iOS<br><span class="tiny muted">Store links TBC</span></td></tr>
+        <tr><th>Backend</th><td>api.ilm-naafi.com <span class="tiny muted">(live)</span></td></tr>
+        <tr><th>Social handles</th><td><strong>TBC</strong><br><span class="tiny muted">To be supplied before launch</span></td></tr>
+        <tr><th>Support email</th><td><strong>TBC</strong></td></tr>
+        <tr><th>Primary CTA</th><td>Start learning free</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-top:8mm">
+    <div class="label">The one-line idea</div>
+    <div class="big-quote" style="color:#F7F4EC;font-size:21pt;margin:3mm 0 2mm">Knowledge that feels like a steady companion, not another test to pass.</div>
+    <p class="small" style="color:#C9D9CE;margin:0">Brand promise: meet people where they are, teach one clear step, and never make them feel behind.</p>
+  </div>
+
+  <div class="avoid" style="margin-top:7mm">
+    <h4 style="color:#8E3E2F;margin-bottom:2mm">Important for the designer</h4>
+    <p class="small" style="margin:0">Items marked <strong>TBC</strong> were not supplied in the current project files. Do not invent social handles, app-store links, ratings, testimonials, scholar endorsements, or support contacts. Use placeholders until the owner confirms them.</p>
+  </div>
+
+  <div class="footer"><span>Ilm Nafi · Brand &amp; Design Brief</span><span>01</span></div>
+</section>
+
+<!-- ============================ 02 THE IDEA ============================ -->
+<section class="page">
+  <div class="page-title">
+    <div>
+      <div class="eyebrow">02 · The idea</div>
+      <h1 style="font-size:30pt;margin-top:2mm">Why Ilm Nafi exists</h1>
+    </div>
+    <div class="num">02</div>
+  </div>
+
+  <div class="split">
+    <div>
+      <h3 style="font-size:16pt;margin-bottom:4mm">The problem</h3>
+      <p>Many Muslims want to learn Arabic, understand the Quran, and pray with presence — but the path feels fragmented. One app for prayer times. Another for Quran. A folder of PDFs for Arabic. Reminders scattered across the phone. Advice that assumes prior knowledge or makes people feel judged for asking.</p>
+      <p>The result is not a lack of care. It is a lack of a calm, coherent daily path.</p>
+      <div class="rule"></div>
+      <h3 style="font-size:16pt;margin-bottom:4mm">The opportunity</h3>
+      <p>Be the one place that makes daily Islamic learning feel possible: short steps, trusted sources, prayer anchored to real life, and a tone that says <em>“you belong here, at your pace.”</em></p>
+    </div>
+    <div>
+      <div class="card tint">
+        <div class="label">Vision</div>
+        <p style="font-family:Georgia,serif;font-size:15pt;line-height:1.3;margin:3mm 0 5mm">A generation that feels at home with the Quran and the Arabic language, one calm daily step at a time.</p>
+        <div class="label">Mission</div>
+        <p style="margin:3mm 0 5mm">Make beginner-friendly Islamic learning practical, beautiful, and sustainable — with trustworthy content and gentle daily guidance.</p>
+        <div class="label">Promise</div>
+        <p style="margin:3mm 0 0">No shame. No pressure. No hidden sources. Just beneficial knowledge, made clear.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid3" style="margin-top:8mm">
+    <div class="card">
+      <div class="label">What we are</div>
+      <ul class="list small" style="margin-top:2mm">
+        <li>A patient daily learning companion</li>
+        <li>A trusted, source-first content space</li>
+        <li>A practical tool for prayer and Quran</li>
+        <li>Warm, clear, quietly premium</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="label">What we are not</div>
+      <ul class="list small" style="margin-top:2mm">
+        <li>A scholar replacement or fatwa service</li>
+        <li>A guilt-based habit tracker</li>
+        <li>A dense academic library</li>
+        <li>A loud, trend-chasing brand</li>
+      </ul>
+    </div>
+    <div class="card gold-tint">
+      <div class="label">The feeling we want</div>
+      <p class="small" style="margin-top:2mm">“I can do this today.” Calm enough to return to. Warm enough to trust. Clear enough to act on.</p>
+    </div>
+  </div>
+
+  <div class="footer"><span>Ilm Nafi · Brand &amp; Design Brief</span><span>02</span></div>
+</section>
+
+<!-- ============================ 03 AUDIENCE ============================ -->
+<section class="page">
+  <div class="page-title">
+    <div>
+      <div class="eyebrow">03 · Audience</div>
+      <h1 style="font-size:30pt;margin-top:2mm">Who we are designing for</h1>
+    </div>
+    <div class="num">03</div>
+  </div>
+
+  <p class="lead" style="max-width:158mm">The core user is not a scholar. They are a busy Muslim who cares deeply but feels behind, and needs the product to feel gentle, clear, and worth returning to.</p>
+
+  <div class="grid3" style="margin-top:7mm">
+    <div class="persona">
+      <div class="who">Primary</div>
+      <h3>The beginner who feels behind</h3>
+      <p class="small">18–40. Born Muslim or convert. Wants to read Arabic and understand the Quran but never had a structured start. Mobile-first, short attention windows, often learns late at night.</p>
+      <p class="small"><strong>Needs:</strong> a clear path, zero shame, small wins.</p>
+      <p class="small"><strong>Barrier:</strong> “I don’t know where to begin.”</p>
+    </div>
+    <div class="persona">
+      <div class="who">Primary</div>
+      <h3>The busy professional or parent</h3>
+      <p class="small">Faith matters, but the day is full. Wants prayer times, a short daily lesson, and a reminder that fits around work, commute, and family.</p>
+      <p class="small"><strong>Needs:</strong> speed, reliability, calm notifications.</p>
+      <p class="small"><strong>Barrier:</strong> “I keep starting and stopping.”</p>
+    </div>
+    <div class="persona">
+      <div class="who">Secondary</div>
+      <h3>The Ramadan returner</h3>
+      <p class="small">Comes back with intention during Ramadan or a life transition. Wants suhoor/iftar times, a khatm plan, and a gentle way to keep going afterwards.</p>
+      <p class="small"><strong>Needs:</strong> seasonal focus, momentum, no pressure.</p>
+      <p class="small"><strong>Barrier:</strong> “I don’t want to fail again.”</p>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:8mm">
+    <div class="card">
+      <div class="label">Audience truths that affect design</div>
+      <ul class="list small" style="margin-top:2mm">
+        <li><strong>Mobile is the default.</strong> Design for one hand, small screens, interrupted sessions.</li>
+        <li><strong>Dignity matters.</strong> Never use guilt, fear, or “you’re behind” language.</li>
+        <li><strong>Representation matters.</strong> Show diverse Muslims without reducing people to stereotypes.</li>
+        <li><strong>Trust is visual.</strong> Sources, references, and attribution must be visible, not buried.</li>
+      </ul>
+    </div>
+    <div class="card tint">
+      <div class="label">Languages</div>
+      <p class="small" style="margin-top:2mm">English and Arabic are the first-class visual experiences. French, Yoruba, and Hausa are planned. The identity must not depend on English wordplay, and Arabic must never look like decoration pasted on at the end.</p>
+      <div class="pill-row">
+        <span class="pill">English</span><span class="pill">العربية</span><span class="pill">Français</span><span class="pill">Yorùbá</span><span class="pill">Hausa</span>
+      </div>
+      <p class="tiny muted" style="margin:0">Design for RTL from the start. Keep type and spacing flexible for longer translations.</p>
+    </div>
+  </div>
+
+  <div class="footer"><span>Ilm Nafi · Brand &amp; Design Brief</span><span>03</span></div>
+</section>
+
+<!-- ============================ 04 SCOPE ============================ -->
+<section class="page">
+  <div class="page-title">
+    <div>
+      <div class="eyebrow">04 · Scope</div>
+      <h1 style="font-size:30pt;margin-top:2mm">What the product includes</h1>
+    </div>
+    <div class="num">04</div>
+  </div>
+
+  <p class="lead" style="max-width:158mm">The identity must work across a daily-use mobile app, a conversion-focused landing page, and social/launch assets — without feeling like three different brands.</p>
+
+  <div class="grid3" style="margin-top:6mm">
+    <div class="card">
+      <div class="label">Learning</div>
+      <h3 style="margin:2mm 0">Arabic syllabus</h3>
+      <p class="small">A structured beginner path: short lessons, practice, milestones, Quran-focused vocabulary, and gentle review. This is a hero feature.</p>
+    </div>
+    <div class="card">
+      <div class="label">Daily practice</div>
+      <h3 style="margin:2mm 0">Prayer &amp; Ramadan</h3>
+      <p class="small">Local prayer times, 30-minute-before reminders, adhan alerts, suhoor and iftar times, and a calm daily rhythm.</p>
+    </div>
+    <div class="card">
+      <div class="label">Content</div>
+      <h3 style="margin:2mm 0">Quran, hadith, adhkar, dua</h3>
+      <p class="small">Trusted translations and tafsir, authentic hadith with references, daily adhkar, and sourced duas in multiple languages.</p>
+    </div>
+  </div>
+
+  <div class="grid3" style="margin-top:5mm">
+    <div class="card">
+      <div class="label">Progress</div>
+      <h3 style="margin:2mm 0">Khatm tracker</h3>
+      <p class="small">Plan a Quran completion, see today’s portion, and track progress without turning worship into a scoreboard.</p>
+    </div>
+    <div class="card">
+      <div class="label">Trust</div>
+      <h3 style="margin:2mm 0">Source attribution</h3>
+      <p class="small">Published content visibly credits its source. The brand should make transparency feel natural and premium, not legalistic.</p>
+    </div>
+    <div class="card">
+      <div class="label">Safety</div>
+      <h3 style="margin:2mm 0">Private by design</h3>
+      <p class="small">Explicit-content protection, account privacy, and no shame-based analytics. Safety is part of the brand promise.</p>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:7mm">
+    <div class="do">
+      <h4 style="color:#2F6A48;margin-bottom:2mm">Designer scope</h4>
+      <ul class="list small" style="margin:0">
+        <li>Brand identity, logo suite and app icon</li>
+        <li>Colour, typography, pattern and iconography system</li>
+        <li>Landing page art direction and responsive design</li>
+        <li>Social profile kit and launch templates</li>
+        <li>App-store icon, feature graphic and screenshot style</li>
+        <li>Short brand guidelines and asset handoff</li>
+      </ul>
+    </div>
+    <div class="avoid">
+      <h4 style="color:#8E3E2F;margin-bottom:2mm">Out of scope for this brief</h4>
+      <ul class="list small" style="margin:0">
+        <li>Full app UI/UX and Flutter implementation</li>
+        <li>Religious content writing or translation</li>
+        <li>Fatwa, scholarly review or content sourcing</li>
+        <li>Marketing strategy, paid ads or growth</li>
+        <li>Building or hosting the website</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-top:7mm">
+    <div class="label">Wave 1 focus</div>
+    <p class="small" style="margin:2mm 0 0">Arabic learning, prayer times and alerts, Ramadan tools, Quran, hadith, adhkar, duas, khatm and notifications. The AI study companion is a future direction — do not present it as live.</p>
+  </div>
+
+  <div class="footer"><span>Ilm Nafi · Brand &amp; Design Brief</span><span>04</span></div>
+</section>
+
+<!-- ============================ 05 POSITIONING ============================ -->
+<section class="page">
+  <div class="page-title">
+    <div>
+      <div class="eyebrow">05 · Positioning</div>
+      <h1 style="font-size:30pt;margin-top:2mm">How Ilm Nafi should feel</h1>
+    </div>
+    <div class="num">05</div>
+  </div>
+
+  <div class="kicker-box" style="margin-bottom:7mm">
+    <div class="eyebrow">Positioning statement</div>
+    <p style="font-family:Georgia,serif;font-size:17pt;line-height:1.3;margin:3mm 0 0;color:#F7F4EC">For Muslims who want to learn and practise without feeling overwhelmed or judged, Ilm Nafi is a calm daily learning companion that turns beneficial knowledge into small, clear steps — with trusted sources and a tone that respects where you are.</p>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <h3 style="font-size:15pt;margin-bottom:3mm">Brand personality</h3>
+      <table>
+        <tr><td style="width:30mm"><strong>Patient</strong></td><td class="small">Never rushes, never scolds. Repetition is welcome.</td></tr>
+        <tr><td><strong>Trustworthy</strong></td><td class="small">Sources are visible; claims are measured; nothing is exaggerated.</td></tr>
+        <tr><td><strong>Warm</strong></td><td class="small">Human, inviting, softly confident. Not cold or clinical.</td></tr>
+        <tr><td><strong>Clear</strong></td><td class="small">One idea at a time. Plain language over jargon.</td></tr>
+        <tr><td><strong>Humble</strong></td><td class="small">A companion, not an authority. Points to scholars where needed.</td></tr>
+        <tr><td><strong>Quietly premium</strong></td><td class="small">Considered craft, not luxury signalling or flash.</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3 style="font-size:15pt;margin-bottom:3mm">Tone of voice</h3>
+      <div class="do" style="margin-bottom:3mm">
+        <p class="small" style="margin:0"><strong>Say:</strong> “Start with one letter. That is enough for today.”</p>
+        <p class="small" style="margin:1mm 0 0"><strong>Say:</strong> “Asr is in 30 minutes, wherever you are.”</p>
+        <p class="small" style="margin:1mm 0 0"><strong>Say:</strong> “Source: QuranEnc — shown with the text.”</p>
+      </div>
+      <div class="avoid">
+        <p class="small" style="margin:0"><strong>Avoid:</strong> “You failed today.”</p>
+        <p class="small" style="margin:1mm 0 0"><strong>Avoid:</strong> “Last chance to save your streak!”</p>
+        <p class="small" style="margin:1mm 0 0"><strong>Avoid:</strong> Fear, guilt, pressure, or vague “secret knowledge” claims.</p>
+      </div>
+      <div class="card tint" style="margin-top:3mm">
+        <div class="label">Name usage</div>
+        <p class="small" style="margin:2mm 0 0"><strong>Ilm Nafi</strong> — two words, title case, never “ILMNAFI” or “Ilm-Nafi” in running text. Arabic: <span class="arabic" style="font-size:15pt">علم نافع</span>. Keep the Arabic and Latin lockups visually balanced.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid4" style="margin-top:7mm">
+    <div class="metric"><b>Calm</b><span>not sleepy</span></div>
+    <div class="metric"><b>Clear</b><span>not simplistic</span></div>
+    <div class="metric"><b>Sacred</b><span>not stiff</span></div>
+    <div class="metric"><b>Modern</b><span>not trend-led</span></div>
+  </div>
+
+  <div class="footer"><span>Ilm Nafi · Brand &amp; Design Brief</span><span>05</span></div>
+</section>
+
+<!-- ============================ 06 VISUAL DIRECTION ============================ -->
+<section class="page">
+  <div class="page-title">
+    <div>
+      <div class="eyebrow">06 · Visual direction</div>
+      <h1 style="font-size:30pt;margin-top:2mm">The lamp and the open book</h1>
+    </div>
+    <div class="num">06</div>
+  </div>
+
+  <p class="lead" style="max-width:158mm">A recommended starting point — not a finished logo. Explore two or three routes, but keep the meaning: knowledge that gives light, carried gently.</p>
+
+  <div class="grid2" style="margin-top:7mm;align-items:center">
+    <div class="logo-area">
+      <svg viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg" aria-label="Logo direction placeholder">
+        <g transform="translate(8,8)">
+          <circle cx="67" cy="67" r="58" stroke="#C9A227" stroke-width="1.6" stroke-dasharray="5 8" fill="none" opacity="0.8"/>
+          <path d="M30 88C44 78 56 74 67 80C78 74 90 78 104 88V104C90 95 78 92 67 99C56 92 44 95 30 104V88Z" fill="#F7F4EC"/>
+          <path d="M34 88C46 80 57 77 67 83V100C57 94 46 96 34 103V88Z" fill="#E8E2D2"/>
+          <path d="M100 88C88 80 77 77 67 83V100C77 94 88 96 100 103V88Z" fill="#F7F4EC"/>
+          <path d="M67 82C62 73 63 65 67 57C71 65 72 73 67 82Z" fill="#C9A227"/>
+          <path d="M67 42V49M50 49L55 54M84 49L79 54" stroke="#C9A227" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+        <text x="132" y="72" fill="#F7F4EC" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="600" letter-spacing="8">ILM NAFI</text>
+        <text x="133" y="96" fill="#C9D9CE" font-family="Segoe UI, Arial, sans-serif" font-size="11" letter-spacing="2.5">BENEFICIAL KNOWLEDGE</text>
+      </svg>
+    </div>
+    <div>
+      <div class="label">Working concept</div>
+      <h3 style="font-size:16pt;margin:2mm 0 3mm">Open book + lamp flame + prayer-time arc</h3>
+      <ul class="list small">
+        <li><strong>Open book:</strong> learning, Quran, study, humility.</li>
+        <li><strong>Flame:</strong> light, guidance, beneficial knowledge.</li>
+        <li><strong>Broken arc:</strong> the rhythm of prayer and the passage of the day — subtle, never a literal crescent-and-star.</li>
+        <li><strong>Geometric language:</strong> order, clarity, calm; inspired by manuscript geometry without copying it.</li>
+      </ul>
+      <p class="small muted" style="margin-top:3mm">The mark must work at 48 px, in one colour, embroidered, embossed, and as a social avatar. If it needs a caption to be understood, simplify it.</p>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:7mm">
+    <div class="do">
+      <h4 style="color:#2F6A48;margin-bottom:2mm">Explore</h4>
+      <p class="small" style="margin:0">Contemporary manuscript · quiet geometry · soft lantern light · tactile paper · thin gold rules · generous negative space · subtle eight-fold patterns · calm editorial layout.</p>
+    </div>
+    <div class="avoid">
+      <h4 style="color:#8E3E2F;margin-bottom:2mm">Avoid</h4>
+      <p class="small" style="margin:0">Crescent-and-star clichés · mosque silhouettes · random Arabic calligraphy · neon “Islamic green” · casino gold · ornate frames · busy arabesque · 3D glossy icons · AI sparkle motifs · fear-based imagery.</p>
+    </div>
+  </div>
+
+  <div class="card gold-tint" style="margin-top:6mm">
+    <div class="label">One-sentence art direction</div>
+    <p style="font-family:Georgia,serif;font-size:16pt;line-height:1.3;margin:2mm 0 0">“A quiet contemporary manuscript: deep emerald, warm paper, a single gold thread of light, and room to breathe.”</p>
+  </div>
+
+  <div class="footer"><span>Ilm Nafi · Brand &amp; Design Brief</span><span>06</span></div>
+</section>
+
+<!-- ============================ 07 COLOUR & TYPE ============================ -->
+<section class="page">
+  <div class="page-title">
+    <div>
+      <div class="eyebrow">07 · Colour &amp; typography</div>
+      <h1 style="font-size:30pt;margin-top:2mm">A palette that can be lived in</h1>
+    </div>
+    <div class="num">07</div>
+  </div>
+
+  <p class="lead" style="max-width:158mm">Aim for warmth and depth, not “Islamic branding” by numbers. Use emerald as the anchor, ivory as the page, gold sparingly as light, and sage as the quiet supporting voice.</p>
+
+  <div class="palette" style="margin-top:6mm">
+    <div>
+      <div class="swatch" style="background:#0E3B2E"><span style="color:#F7F4EC">EMERALD</span></div>
+      <div class="meta"><strong>#0E3B2E</strong><br>Primary · 55%</div>
+    </div>
+    <div>
+      <div class="swatch" style="background:#F7F4EC"><span style="color:#1C2A22">IVORY</span></div>
+      <div class="meta"><strong>#F7F4EC</strong><br>Background · 30%</div>
+    </div>
+    <div>
+      <div class="swatch" style="background:#C9A227"><span style="color:#2B240B">GOLD</span></div>
+      <div class="meta"><strong>#C9A227</strong><br>Accent · 7%</div>
+    </div>
+    <div>
+      <div class="swatch" style="background:#6F8F7A"><span style="color:#FFFFFF">SAGE</span></div>
+      <div class="meta"><strong>#6F8F7A</strong><br>Support · 5%</div>
+    </div>
+    <div>
+      <div class="swatch" style="background:#1C2A22"><span style="color:#F7F4EC">CHARCOAL</span></div>
+      <div class="meta"><strong>#1C2A22</strong><br>Text · 3%</div>
+    </div>
+  </div>
+
+  <p class="small muted">Avoid pure black and pure white as the main brand colours. Gold is an accent — never a large background. Check every pairing for WCAG AA contrast.</p>
+
+  <div class="grid2" style="margin-top:6mm">
+    <div class="card">
+      <div class="label">Display</div>
+      <div class="type-display">Beneficial knowledge,<br>one calm step.</div>
+      <p class="small muted" style="margin-top:3mm"><strong>Suggested:</strong> Fraunces or Cormorant Garamond. Warm, editorial, considered. Use for headlines and pull quotes only. Do not use for long body text.</p>
+    </div>
+    <div class="card">
+      <div class="label">Body &amp; UI</div>
+      <div class="type-body" style="font-size:15pt;margin:2mm 0 3mm">Clear, quiet, highly readable.</div>
+      <p class="small" style="margin:0">Suggested: Inter or Source Sans 3. Excellent at small sizes, strong numerals for prayer countdowns, broad language support.</p>
+      <div class="label" style="margin-top:5mm">Arabic</div>
+      <div class="type-arabic">علم نافع</div>
+      <p class="small muted" style="margin:1mm 0 0">Suggested: Noto Naskh Arabic or Amiri. Never stretch, rotate, or treat Arabic as an ornamental texture.</p>
+    </div>
+  </div>
+
+  <div class="grid3" style="margin-top:6mm">
+    <div class="card tint"><div class="label">Hierarchy</div><p class="small" style="margin:2mm 0 0">One clear headline · one supporting line · one action. Resist adding a third font or a second competing accent.</p></div>
+    <div class="card tint"><div class="label">Accessibility</div><p class="small" style="margin:2mm 0 0">Minimum body 16 px on web, 44 px tap targets, visible focus, reduced-motion support, RTL-ready spacing.</p></div>
+    <div class="card tint"><div class="label">Licensing</div><p class="small" style="margin:2mm 0 0">Use open-license fonts (Google Fonts/OFL) or confirm a commercial licence. Keep font files and licence notes in the brand handoff.</p></div>
+  </div>
+
+  <div class="footer"><span>Ilm Nafi · Brand &amp; Design Brief</span><span>07</span></div>
+</section>
+
+<!-- ============================ 08 LOGO & ICON ============================ -->
+<section class="page">
+  <div class="page-title">
+    <div>
+      <div class="eyebrow">08 · Logo &amp; icon</div>
+      <h1 style="font-size:30pt;margin-top:2mm">Built for a small screen first</h1>
+    </div>
+    <div class="num">08</div>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <h3 style="font-size:15pt;margin-bottom:2mm">App icon requirements</h3>
+      <ul class="list small">
+        <li>Rounded-square icon; one strong silhouette; readable at <strong>48 × 48 px</strong>.</li>
+        <li>No text, no Arabic calligraphy, no fine pattern inside the icon.</li>
+        <li>Safe margin: keep the core mark inside the central <strong>66%</strong> for Android adaptive masks.</li>
+        <li>Deliver Android adaptive foreground/background layers and iOS full-bleed icon.</li>
+        <li>Test on light, dark, monochrome, and low-quality screens.</li>
+      </ul>
+      <h3 style="font-size:15pt;margin:5mm 0 2mm">Logo suite</h3>
+      <ul class="list small">
+        <li>Primary horizontal lockup (symbol + “ILM NAFI”)</li>
+        <li>Stacked lockup for square/vertical spaces</li>
+        <li>Icon-only mark and wordmark-only version</li>
+        <li>One-colour, reversed, and transparent versions</li>
+        <li>Arabic lockup: <span class="arabic" style="font-size:15pt">علم نافع</span> — reviewed by an Arabic reader</li>
+      </ul>
+    </div>
+    <div>
+      <div class="card tint">
+        <div class="label">Clear space &amp; minimum size</div>
+        <p class="small" style="margin:2mm 0 3mm">Clear space: at least the height of the flame on all sides. Minimum digital width: <strong>96 px</strong> horizontal, <strong>24 px</strong> icon-only. Do not add outlines, shadows, or badges.</p>
+        <div class="label">File handoff</div>
+        <p class="small" style="margin:2mm 0 0">SVG (master), PDF (print), PNG @1x/2x/3x, Figma source, app-icon exports, favicon, splash, monochrome assets. Name files clearly: <span class="tiny">ilm-nafi_logo_primary_emerald.svg</span>.</p>
+      </div>
+      <div class="avoid" style="margin-top:4mm">
+        <h4 style="color:#8E3E2F;margin-bottom:2mm">Do not</h4>
+        <p class="small" style="margin:0">Use Arabic text inside the icon · place the mark on a busy photo · add a tagline to the app icon · use the crescent-and-star as a shortcut · stretch or recolour the gold accent arbitrarily.</p>
+      </div>
+    </div>
+  </div>
+
+  <h3 style="font-size:15pt;margin:7mm 0 3mm">Deliverables checklist</h3>
+  <table class="deliverable">
+    <tr><th style="width:44%">Asset</th><th>Requirement</th></tr>
+    <tr><td>Primary logo</td><td>Horizontal + stacked, SVG/PDF, light and dark backgrounds</td></tr>
+    <tr><td>App icon</td><td>1024 px master, Android adaptive layers, iOS, favicon, monochrome</td></tr>
+    <tr><td>Colour &amp; type</td><td>Palette, type scale, Arabic pairing, accessibility notes</td></tr>
+    <tr><td>Pattern / texture</td><td>One subtle geometric pattern for web/social; optional light paper texture</td></tr>
+    <tr><td>Landing page</td><td>Desktop + mobile art direction, hero, feature, FAQ, CTA states</td></tr>
+    <tr><td>Social kit</td><td>Avatar, banner, 3 launch templates per platform</td></tr>
+    <tr><td>App store</td><td>Icon, feature graphic, screenshot style, 3–5 key screens</td></tr>
+    <tr><td>Guidelines</td><td>Short PDF: logo use, colour, type, tone, do/don’t, contacts</td></tr>
+  </table>
+
+  <div class="footer"><span>Ilm Nafi · Brand &amp; Design Brief</span><span>08</span></div>
+</section>
+
+<!-- ============================ 09 LANDING PAGE ============================ -->
+<section class="page">
+  <div class="page-title">
+    <div>
+      <div class="eyebrow">09 · Landing page</div>
+      <h1 style="font-size:30pt;margin-top:2mm">Make the first step feel easy</h1>
+    </div>
+    <div class="num">09</div>
+  </div>
+
+  <p class="lead" style="max-width:158mm">The landing page is not a feature dump. It should answer three questions quickly: <strong>What is this? Is it for me? What do I do next?</strong></p>
+
+  <div class="grid2" style="margin-top:7mm">
+    <div>
+      <div class="label">Hero copy direction</div>
+      <div class="big-quote" style="font-size:24pt;margin:3mm 0">Beneficial knowledge,<br>one calm step at a time.</div>
+      <p class="small">Subheadline: “Learn Arabic, pray on time, and stay close to the Quran — with gentle guidance and trusted sources.”</p>
+      <div class="pill-row">
+        <span class="pill">Primary CTA: Start learning free</span>
+        <span class="pill">Secondary: Explore the Arabic syllabus</span>
+      </div>
+      <p class="tiny muted">If the app is not live yet, use “Join the waitlist” and “Coming soon on iOS &amp; Android”. Never use fake store badges or fake ratings.</p>
+    </div>
+    <div class="card">
+      <div class="label">Page order</div>
+      <ol class="list small" style="margin:2mm 0 0;padding-left:5mm">
+        <li>Sticky nav with language selector</li>
+        <li>Hero + product visual</li>
+        <li>Trust strip: sources, privacy, no shame</li>
+        <li>Arabic syllabus feature section</li>
+        <li>Six feature cards</li>
+        <li>How it works — 3 steps</li>
+        <li>Why Ilm Nafi / principles</li>
+        <li>Sources &amp; transparency</li>
+        <li>FAQ</li>
+        <li>Final CTA + waitlist</li>
+        <li>Footer</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="grid3" style="margin-top:7mm">
+    <div class="card tint">
+      <div class="label">Visual</div>
+      <p class="small" style="margin:2mm 0 0">A calm phone mockup built in HTML/CSS: prayer countdown, one Arabic lesson card, one khatm progress card. No generic stock photos of people praying.</p>
+    </div>
+    <div class="card tint">
+      <div class="label">Motion</div>
+      <p class="small" style="margin:2mm 0 0">Soft fades and short transitions only. Respect reduced motion. No autoplay video, carousels, or moving backgrounds.</p>
+    </div>
+    <div class="card tint">
+      <div class="label">Trust</div>
+      <p class="small" style="margin:2mm 0 0">Show attribution and privacy plainly. No fake testimonials, download counts, or scholar endorsements. Keep religious claims measured.</p>
+    </div>
+  </div>
+
+  <div class="avoid" style="margin-top:7mm">
+    <h4 style="color:#8E3E2F;margin-bottom:2mm">Landing page don’ts</h4>
+    <p class="small" style="margin:0">No fear-based copy · no “guaranteed” spiritual results · no guilt countdowns · no cluttered feature grid · no low-contrast gold text · no generic “AI-powered” badge · no invented social proof.</p>
+  </div>
+
+  <div class="footer"><span>Ilm Nafi · Brand &amp; Design Brief</span><span>09</span></div>
+</section>
+
+<!-- ============================ 10 SOCIAL & LAUNCH ============================ -->
+<section class="page">
+  <div class="page-title">
+    <div>
+      <div class="eyebrow">10 · Social &amp; launch</div>
+      <h1 style="font-size:30pt;margin-top:2mm">A calm launch, not a loud one</h1>
+    </div>
+    <div class="num">10</div>
+  </div>
+
+  <p class="lead" style="max-width:158mm">Social should feel like a continuation of the product: useful, warm, beautifully restrained, and careful with sacred content.</p>
+
+  <h3 style="font-size:15pt;margin:6mm 0 2mm">Social handles <span class="tiny muted" style="font-weight:400">— to be confirmed by owner</span></h3>
+  <table>
+    <tr><th>Platform</th><th>Handle / URL</th><th>Status</th></tr>
+    <tr><td>Instagram</td><td>TBC</td><td>Placeholder</td></tr>
+    <tr><td>X / Twitter</td><td>TBC</td><td>Placeholder</td></tr>
+    <tr><td>TikTok</td><td>TBC</td><td>Placeholder</td></tr>
+    <tr><td>YouTube</td><td>TBC</td><td>Placeholder</td></tr>
+    <tr><td>Facebook</td><td>TBC</td><td>Placeholder</td></tr>
+    <tr><td>Telegram / WhatsApp</td><td>TBC</td><td>Optional</td></tr>
+  </table>
+
+  <div class="grid2" style="margin-top:6mm">
+    <div class="card">
+      <div class="label">Profile kit</div>
+      <ul class="list small" style="margin-top:2mm">
+        <li>Avatar: icon-only mark, tested inside circular crops</li>
+        <li>Banner/header: logo + one clear proposition + source-safe pattern</li>
+        <li>Link-in-bio page style matching the landing page</li>
+        <li>Highlight covers: Learn Arabic, Prayer, Quran, Duas, About</li>
+      </ul>
+    </div>
+    <div class="card gold-tint">
+      <div class="label">Content guardrails</div>
+      <ul class="list small" style="margin-top:2mm">
+        <li>Never crop or overlay decorative text on Quranic verses.</li>
+        <li>Always show the source and attribution with religious content.</li>
+        <li>Do not use “viral” or provocative framing for sacred material.</li>
+        <li>Use approved content only; the designer does not write or edit religious text.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="font-size:15pt;margin:6mm 0 2mm">App-store visual style</h3>
+  <div class="grid3">
+    <div class="card tint">
+      <div class="label">Screenshots</div>
+      <p class="small" style="margin:2mm 0 0">Warm ivory backgrounds, one message per screen, real UI, large readable captions. Feature the Arabic syllabus and prayer countdown first.</p>
+    </div>
+    <div class="card tint">
+      <div class="label">Feature graphic</div>
+      <p class="small" style="margin:2mm 0 0">Emerald field, icon mark, one line of copy. No device clutter, no fake ratings, no “#1” claims.</p>
+    </div>
+    <div class="card tint">
+      <div class="label">Launch templates</div>
+      <p class="small" style="margin:2mm 0 0">Announcement · feature explainer · Ramadan reminder · quote/source card · community question. Keep a consistent footer and source slot.</p>
+    </div>
+  </div>
+
+  <div class="footer"><span>Ilm Nafi · Brand &amp; Design Brief</span><span>10</span></div>
+</section>
+
+<!-- ============================ 11 PROCESS ============================ -->
+<section class="page">
+  <div class="page-title">
+    <div>
+      <div class="eyebrow">11 · Process &amp; handoff</div>
+      <h1 style="font-size:30pt;margin-top:2mm">How we work together</h1>
+    </div>
+    <div class="num">11</div>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <h3 style="font-size:15pt;margin-bottom:3mm">Recommended process</h3>
+      <table>
+        <tr><th style="width:20mm">01</th><td><strong>Kickoff</strong><br><span class="small">Confirm missing inputs, audience, scope and success criteria.</span></td></tr>
+        <tr><th>02</th><td><strong>Moodboard</strong><br><span class="small">Two visual territories, references, type and colour tests.</span></td></tr>
+        <tr><th>03</th><td><strong>Concepts</strong><br><span class="small">Two or three logo/icon routes; show small-size and one-colour tests.</span></td></tr>
+        <tr><th>04</th><td><strong>Feedback</strong><br><span class="small">One consolidated round of feedback, then a chosen direction.</span></td></tr>
+        <tr><th>05</th><td><strong>Refine</strong><br><span class="small">Polish mark, type, palette, landing page and social templates.</span></td></tr>
+        <tr><th>06</th><td><strong>Handoff</strong><br><span class="small">Final files, naming, guidelines, and a short walkthrough.</span></td></tr>
+      </table>
+    </div>
+    <div>
+      <div class="card">
+        <div class="label">What the owner must supply</div>
+        <div class="checklist" style="margin-top:3mm">
+          <div class="check"><span class="box"></span><span>Social handles &amp; URLs</span></div>
+          <div class="check"><span class="box"></span><span>App-store links</span></div>
+          <div class="check"><span class="box"></span><span>Support email</span></div>
+          <div class="check"><span class="box"></span><span>Final product copy</span></div>
+          <div class="check"><span class="box"></span><span>Approved app screenshots</span></div>
+          <div class="check"><span class="box"></span><span>Any existing brand assets</span></div>
+          <div class="check"><span class="box"></span><span>Arabic name review</span></div>
+          <div class="check"><span class="box"></span><span>Launch date &amp; priorities</span></div>
+        </div>
+      </div>
+      <div class="avoid" style="margin-top:4mm">
+        <h4 style="color:#8E3E2F;margin-bottom:2mm">Don’t fill gaps with fiction</h4>
+        <p class="small" style="margin:0">No invented handles, testimonials, download numbers, endorsements, or app-store links. Mark them clearly and wait for confirmation.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid3" style="margin-top:8mm">
+    <div class="card tint">
+      <div class="label">Feedback format</div>
+      <p class="small" style="margin:2mm 0 0">One document, numbered comments, no scattered voice notes. Decide with the owner, not by committee.</p>
+    </div>
+    <div class="card tint">
+      <div class="label">Source of truth</div>
+      <p class="small" style="margin:2mm 0 0">Screens and copy shown in this brief are current product intent. Confirm live status before any public launch claim.</p>
+    </div>
+    <div class="card tint">
+      <div class="label">Final question</div>
+      <p class="small" style="margin:2mm 0 0">Does it still feel calm at 48 px, on a small phone, in Arabic, and on a boring Tuesday?</p>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-top:8mm">
+    <div class="label">Design north star</div>
+    <p style="font-family:Georgia,serif;font-size:17pt;line-height:1.3;margin:2mm 0 0;color:#F7F4EC">If a design choice makes the user feel more capable and less alone, it is probably right.</p>
+  </div>
+
+  <div class="footer"><span>Ilm Nafi · Brand &amp; Design Brief</span><span>11</span></div>
+</section>
+
+<!-- ============================ APPENDIX / MISSING INFO ============================ -->
+<section class="page">
+  <div class="page-title">
+    <div>
+      <div class="eyebrow">Appendix</div>
+      <h1 style="font-size:30pt;margin-top:2mm">Confirmed facts &amp; open items</h1>
+    </div>
+    <div class="num">A</div>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <h3 style="font-size:15pt;margin-bottom:2mm">Confirmed</h3>
+      <table>
+        <tr><th style="width:34mm">Brand</th><td>Ilm Nafi — علم نافع</td></tr>
+        <tr><th>Meaning</th><td>Beneficial knowledge</td></tr>
+        <tr><th>Web domain</th><td>ilm-naafi.com</td></tr>
+        <tr><th>API</th><td>api.ilm-naafi.com (live backend)</td></tr>
+        <tr><th>Platform</th><td>Flutter Android/iOS + web/PWA planned</td></tr>
+        <tr><th>Languages</th><td>English, Arabic, French, Yoruba, Hausa</td></tr>
+        <tr><th>Audience</th><td>Beginner Muslims, 18–40, mobile-first</td></tr>
+        <tr><th>Core promise</th><td>No shame. No pressure. No hidden sources.</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3 style="font-size:15pt;margin-bottom:2mm">Open — owner to confirm</h3>
+      <div class="checklist" style="grid-template-columns:1fr">
+        <div class="check"><span class="box"></span><span>Launch date and store availability</span></div>
+        <div class="check"><span class="box"></span><span>App Store / Google Play links</span></div>
+        <div class="check"><span class="box"></span><span>Instagram, X, TikTok, YouTube, Facebook handles</span></div>
+        <div class="check"><span class="box"></span><span>Support email and contact address</span></div>
+        <div class="check"><span class="box"></span><span>Final Arabic calligraphy / name review</span></div>
+        <div class="check"><span class="box"></span><span>Existing logo or brand files, if any</span></div>
+        <div class="check"><span class="box"></span><span>Photo/illustration permissions</span></div>
+        <div class="check"><span class="box"></span><span>Legal / privacy copy for the landing page</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rule"></div>
+
+  <p class="small muted">This brief was prepared from the current Ilm Nafi product and engineering documentation. Features described as future or in development must not be presented as live. Religious content, translations and scholarly claims must be approved by the owner’s content reviewers before publication. The designer’s role is visual, not religious interpretation.</p>
+
+  <div class="callout" style="margin-top:6mm">
+    <div class="label">Before the designer starts</div>
+    <p class="small" style="margin:2mm 0 0;color:#E6EFE7">Please send the missing items above — especially social handles, store links, support email, and any existing brand files. The social section and landing-page footer can then be finalised without placeholders.</p>
+  </div>
+
+  <div class="footer"><span>Ilm Nafi · Brand &amp; Design Brief</span><span>Appendix</span></div>
+</section>
+
+</body>
+</html>
