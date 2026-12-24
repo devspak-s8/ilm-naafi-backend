@@ -14,6 +14,7 @@ import { hadithRoutes } from "./routes/hadith";
 import { moderationRoutes } from "./routes/moderation";
 import { hadeethEncRoutes } from "./routes/hadeethenc";
 import { quranEncRoutes } from "./routes/quranenc";
+import { scholarshipRoutes } from "./routes/scholarships";
 import { khatmRoutes, prayerRoutes } from "./routes/prayer";
 import { healthRoutes } from "./routes/health";
 import { notificationRoutes } from "./routes/notifications";
@@ -81,6 +82,7 @@ app.route("/notifications", notificationRoutes);
 // Register the translation/tafsir routes before /quran so they are not caught
 // by quranRoutes' protected sub-router.
 app.route("/quran/translations", quranEncRoutes);
+app.route("/scholarships", scholarshipRoutes);
 app.route("/quran", quranRoutes);
 app.route("/api/v1/quran", contentRoutes);
 app.route("/adhkar", adhkarRoutes);

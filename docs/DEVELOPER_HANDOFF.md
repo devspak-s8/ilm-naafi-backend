@@ -385,11 +385,24 @@ See [section 11](#11-explicit-content-moderation) for policy.
 | GET | `/health` | Worker + DB liveness |
 | GET | `/ready` | DB + user count |
 
+### 6.14 Scholarships — `/scholarships`
+
+Curated student funding opportunities from official provider pages, stored in D1 (`migrations/0011_scholarships.sql`).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/scholarships` | `?search=&country=&level=&status=&featured=&page=&limit=`; default excludes closed/expired |
+| GET | `/scholarships/meta` | Available countries, levels and statuses |
+| GET | `/scholarships/:slug` | Full record with source and verification date |
+
+`level`: `bachelor`, `master`, `phd`, `postdoc`. `status`: `open`, `upcoming`, `rolling`, `closed`.
+Records with no single fixed deadline keep `deadline_date` NULL and use `deadline_text`; do not invent a date. Refresh from official pages at least monthly.
+
 ---
 
 ## 7. Database model and real content counts
 
-Migrations `0001`–`0010` are applied to production.
+Migrations `0001`–`0011` are applied to production.
 
 **Auth/user:** `users`, `user_profiles`, `sessions`, `email_verifications`, `password_resets`, `audit_events`, `passkeys`, `user_settings`.
 
@@ -398,6 +411,8 @@ Migrations `0001`–`0010` are applied to production.
 **Hadith:** `hadith_collections`, `hadith_books`, `hadiths`, `hadeethenc_categories`, `hadeethenc_hadeeths`, `hadeethenc_category_hadeeth`.
 
 **Adhkar/dua:** `dhikr_categories`, `adhkar`, `adhkar_sources`, `duas`, `adhkar_completion`, `adhkar_reminders`.
+
+**Scholarships:** `scholarships` (curated funding opportunities with official links, deadline text, status, source and verification date).
 
 **Notifications:** `notifications`, `push_subscriptions`, `push_devices` (native FCM tokens), `prayer_alert_log`.
 
@@ -421,6 +436,7 @@ Migrations `0001`–`0010` are applied to production.
 | `quran_surahs` / `quran_ayahs` | **114 / 6,236** |
 | `quran_reciters` / `quran_audio` | 0 / 0 (provider-based audio; use Quran Foundation) |
 | `duas` | **67** (all with source reference) |
+| `scholarships` | **11** (curated, verified 24 Dec 2026) |
 | `users` | 3 |
 
 The app's Quran content comes from Quran Foundation + QuranEnc; local surah/ayah text is also populated from QuranEnc Hafs for the `/quran` routes and bookmarks/progress. Adhkar and dua content are populated (Hisnul Muslim); recitation audio remains provider-based.
@@ -585,10 +601,12 @@ npx wrangler login
 # schema changes:
 npx wrangler d1 execute ilm-naafi-db --remote --file=./migrations/0009_moderation.sql
 npx wrangler d1 execute ilm-naafi-db --remote --file=./migrations/0010_push_devices.sql
+npx wrangler d1 execute ilm-naafi-db --remote --file=./migrations/0011_scholarships.sql
 # content seeds (idempotent; duas seed must run after hisnul seed):
 npx wrangler d1 execute ilm-naafi-db --remote --file=./seed/hisnul_muslim_seed.sql
 npx wrangler d1 execute ilm-naafi-db --remote --file=./seed/duas_seed.sql
 npx wrangler d1 execute ilm-naafi-db --remote --file=./seed/local_quran_from_quranenc.sql
+npx wrangler d1 execute ilm-naafi-db --remote --file=./seed/scholarships_seed.sql
 # secrets (once):
 npx wrangler secret put JWT_ACCESS_SECRET
 npx wrangler secret put QURAN_FOUNDATION_CLIENT_ID
@@ -747,6 +765,7 @@ Required order of work:
 | AI moderation integration | The filter is ready; it must be called on input/output once the AI route exists. |
 | Quran Foundation search | Pending approval of the `search` scope. |
 | Dua content | **Fixed 24 Dec 2026:** 67 sourced duas across 9 categories live. |
+| Scholarship directory | 11 curated funding opportunities live from official provider pages. Deadlines and links must be re-verified at least monthly; records with annual/variable windows intentionally have no invented `deadline_date`. |
 | Local Quran/audio tables | `quran_surahs` (114) and `quran_ayahs` (6,236) **seeded 24 Dec 2026** from QuranEnc Hafs. `quran_reciters`/`quran_audio` remain provider-based (0 local); use Quran Foundation/QuranEnc for translations, tafsir and audio. |
 | Adhkar completion date | **Fixed 24 Dec 2026:** completion/today/history use user timezone from settings, matching reminders. |
 | Email links | **Fixed 24 Dec 2026:** GET `/auth/verify-email` and GET `/auth/reset-password` now serve browser pages; reset form posts to the API. JSON POST endpoints unchanged for the app. |

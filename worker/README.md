@@ -132,7 +132,8 @@ Same as the Go backend, plus the dua module which was never wired in Go:
 - `/quran/translations/*` — QuranEnc.com translations & tafsirs from D1 (see below)
 - `/hadeeth-enc/*` — HadeethEnc.com explained hadiths from D1 (see below)
 - `/prayer/*` — prayer times, Ramadan suhoor/iftar, alert settings (see below)
-- `/quran/khatm` — Quran completion plans and progress
+- `/quran/khatm` - Quran completion plans and progress
+- `/scholarships` - curated student funding opportunities (list, filters, detail)
 - `/health`, `/ready`
 
 ## Hadith cache (Sunnah.com)
@@ -401,6 +402,30 @@ Unit checks (mocked AI + D1, no network):
 node scripts/check_moderation_unit.mjs
 ```
 
+## Scholarship directory
+
+Curated student funding opportunities are served from D1 (`scholarships`,
+migration `0011`). Every record has an official application link, source
+metadata, a verification date, and an explicit deadline note. Records with no
+single fixed deadline keep `deadline_date` NULL and use `deadline_text`; the API
+never invents a date.
+
+```text
+GET /scholarships?search=&country=&level=&status=&featured=&page=&limit=
+GET /scholarships/meta
+GET /scholarships/:slug
+```
+
+- `level`: bachelor, master, phd, postdoc
+- `status`: open, upcoming, rolling, closed
+- Default list excludes closed/expired records; pass `status=closed` or
+  `include_closed=1` to include them.
+- Responses include `days_left` when a single deadline date is known.
+
+Refresh data with research from official provider pages, then update
+`seed/scholarships_seed.sql` and apply it. Re-verify deadlines at least monthly;
+do not scrape random aggregator sites or copy unverified dates.
+
 ## Local development
 
 ```bash
@@ -420,6 +445,7 @@ YousefAsalya/Islamic-Pro-azkar-API, uthumany/hisn-al-muslim-api).
 # production
 npx wrangler d1 execute ilm-naafi-db --remote --file=./seed/hisnul_muslim_seed.sql
 npx wrangler d1 execute ilm-naafi-db --remote --file=./seed/duas_seed.sql
+npx wrangler d1 execute ilm-naafi-db --remote --file=./seed/scholarships_seed.sql
 
 # local
 npx wrangler d1 execute ilm-naafi-db --local --file=./seed/hisnul_muslim_seed.sql
