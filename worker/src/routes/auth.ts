@@ -75,6 +75,103 @@ async function audit(env: Env, userId: string, eventType: string, ip: string, ua
 		.run();
 }
 
+function escapeHtml(value: string): string {
+	return value.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch] as string));
+}
+
+function htmlPage(title: string, body: string): string {
+	return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(title)} | Ilm Nafi</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f4f7f4; color: #17251b; }
+  main { width: 100%; max-width: 440px; background: #fff; border: 1px solid #dbe7dd; border-radius: 16px;
+         padding: 28px; box-shadow: 0 12px 32px rgba(18, 49, 27, 0.08); }
+  h1 { margin: 0 0 12px; font-size: 1.35rem; line-height: 1.3; }
+  p { margin: 0 0 14px; line-height: 1.55; }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; font-size: 0.92rem; }
+  input[type="password"] { width: 100%; padding: 11px 12px; font: inherit; border: 1px solid #b9c9bd;
+                           border-radius: 8px; background: #fff; color: inherit; }
+  button, .button { display: inline-block; margin-top: 18px; padding: 11px 18px; border: 0; border-radius: 8px;
+                    background: #1f6b3b; color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .hint { margin-top: 14px; padding: 12px; border-radius: 8px; background: #f2f7f3; font-size: 0.92rem; }
+  .error { background: #fdf1f1; color: #8a1c1c; }
+  .ok { background: #edf7f0; color: #185c31; }
+  a { color: #1f6b3b; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #101710; color: #e7f0e9; }
+    main { background: #182219; border-color: #2c3d30; }
+    input[type="password"] { background: #111a12; border-color: #3a5140; }
+    .hint { background: #1e2d21; }
+    .error { background: #351b1b; color: #ffc9c9; }
+    .ok { background: #193322; color: #b9f0c9; }
+    a { color: #86d49e; }
+  }
+</style>
+</head>
+<body><main>${body}</main></body>
+</html>`;
+}
+
+function htmlResponse(c: import("hono").Context<AppEnv>, status: 200 | 400, title: string, body: string): Response {
+	return c.html(htmlPage(title, body), status, {
+		"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'",
+		"Cache-Control": "no-store",
+	});
+}
+
+function appLink(c: import("hono").Context<AppEnv>, label = "Open Ilm Nafi"): string {
+	const url = escapeHtml(c.env.FRONTEND_URL || "https://ilm-naafi.com");
+	return `<p><a class="button" href="${url}">${escapeHtml(label)}</a></p>`;
+}
+
+async function verifyEmailToken(env: Env, token: string, ip: string, ua: string): Promise<boolean> {
+	const hash = tokenHash(token);
+	const ev = (await env.DB.prepare(
+		"SELECT id, user_id, token_hash, expires_at, used_at, created_at FROM email_verifications WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+	)
+		.bind(hash, nowISO())
+		.first()) as { user_id: string } | null;
+	if (!ev) return false;
+	await env.DB.prepare("UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?").bind(nowISO(), ev.user_id).run();
+	await env.DB.prepare("UPDATE email_verifications SET used_at = ? WHERE user_id = ? AND used_at IS NULL").bind(nowISO(), ev.user_id).run();
+	await audit(env, ev.user_id, "email_verified", ip, ua);
+	return true;
+}
+
+type ResetResult =
+	| { ok: true; user: UserRow }
+	| { ok: false; status: 400; code: string; message: string };
+
+async function resetPasswordWithToken(env: Env, token: string, password: string, ip: string, ua: string): Promise<ResetResult> {
+	const hash = tokenHash(token);
+	const pr = (await env.DB.prepare(
+		"SELECT id, user_id, token_hash, expires_at, used_at, created_at FROM password_resets WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+	)
+		.bind(hash, nowISO())
+		.first()) as { user_id: string } | null;
+	if (!pr) return { ok: false, status: 400, code: "INVALID_TOKEN", message: "Invalid or expired reset token" };
+
+	const passwordError = validatePassword(password);
+	if (passwordError) return { ok: false, status: 400, code: "INVALID_PASSWORD", message: passwordError };
+
+	const user = await getUserByID(env, pr.user_id);
+	if (!user) return { ok: false, status: 400, code: "INVALID_TOKEN", message: "Invalid or expired reset token" };
+
+	const passwordHash = await hashPassword(password, intEnv(env.PBKDF2_ITERATIONS, 310000));
+	await env.DB.prepare("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?").bind(passwordHash, nowISO(), user.id).run();
+	await env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(nowISO(), user.id).run();
+	await env.DB.prepare("UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL").bind(nowISO(), user.id).run();
+	await audit(env, user.id, "password_reset", ip, ua);
+	return { ok: true, user };
+}
+
 async function createSession(
 	env: Env,
 	userId: string,
@@ -285,6 +382,45 @@ authRoutes.post("/refresh", rateLimit("refresh"), async (c) => {
 	return ok(c, tokens);
 });
 
+// ---- GET /auth/verify-email?token= (email link landing page) ----------
+
+authRoutes.get("/verify-email", async (c) => {
+	const token = (c.req.query("token") ?? "").trim();
+	if (!token) {
+		return htmlResponse(
+			c,
+			400,
+			"Invalid verification link",
+			`<p class="hint error">This verification link is missing its token.</p>${appLink(c)}`,
+		);
+	}
+	try {
+		const verified = await verifyEmailToken(c.env, token, clientIP(c), userAgent(c));
+		if (!verified) {
+			return htmlResponse(
+				c,
+				400,
+				"Verification link expired",
+				`<p class="hint error">This verification link is invalid, expired, or has already been used.</p><p>Open the app and request a new verification email.</p>${appLink(c)}`,
+			);
+		}
+		return htmlResponse(
+			c,
+			200,
+			"Email verified",
+			`<p class="hint ok">Your email address has been verified. You can now use your Ilm Nafi account.</p>${appLink(c)}`,
+		);
+	} catch (e) {
+		console.error("email verification page failed", e);
+		return htmlResponse(
+			c,
+			400,
+			"Verification failed",
+			`<p class="hint error">We could not verify this link right now. Please try again.</p>${appLink(c)}`,
+		);
+	}
+});
+
 // ---- POST /auth/verify-email -----------------------------------------
 
 authRoutes.post("/verify-email", async (c) => {
@@ -298,22 +434,10 @@ authRoutes.post("/verify-email", async (c) => {
 	if (!token) {
 		return error(c, 400, "VALIDATION_ERROR", "token is required");
 	}
-
-	const env = c.env;
-	const hash = tokenHash(token);
-	const ev = (await env.DB.prepare(
-		"SELECT id, user_id, token_hash, expires_at, used_at, created_at FROM email_verifications WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
-	)
-		.bind(hash, nowISO())
-		.first()) as { user_id: string } | null;
-	if (!ev) {
+	const verified = await verifyEmailToken(c.env, token, clientIP(c), userAgent(c));
+	if (!verified) {
 		return error(c, 400, "INVALID_TOKEN", "Invalid or expired verification token");
 	}
-
-	await env.DB.prepare("UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?").bind(nowISO(), ev.user_id).run();
-	await env.DB.prepare("UPDATE email_verifications SET used_at = ? WHERE user_id = ? AND used_at IS NULL").bind(nowISO(), ev.user_id).run();
-	await audit(env, ev.user_id, "email_verified", clientIP(c), userAgent(c));
-
 	return ok(c, undefined);
 });
 
@@ -377,47 +501,92 @@ authRoutes.post("/forgot-password", rateLimit("forgot-password"), async (c) => {
 	return ok(c, { message: "If an account exists for this email, a password reset link will be sent" });
 });
 
+// ---- GET /auth/reset-password?token= (email link landing page) --------
+
+authRoutes.get("/reset-password", async (c) => {
+	const token = (c.req.query("token") ?? "").trim();
+	if (!token) {
+		return htmlResponse(
+			c,
+			400,
+			"Invalid reset link",
+			`<p class="hint error">This password reset link is missing its token.</p>${appLink(c)}`,
+		);
+	}
+	const hash = tokenHash(token);
+	const pr = (await c.env.DB.prepare(
+		"SELECT id FROM password_resets WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+	)
+		.bind(hash, nowISO())
+		.first()) as { id: string } | null;
+	if (!pr) {
+		return htmlResponse(
+			c,
+			400,
+			"Reset link expired",
+			`<p class="hint error">This password reset link is invalid, expired, or has already been used.</p><p>Open the app and request a new reset email.</p>${appLink(c)}`,
+		);
+	}
+	return htmlResponse(
+		c,
+		200,
+		"Reset your password",
+		`<p>Choose a new password for your Ilm Nafi account.</p>
+<form method="post" action="/auth/reset-password">
+  <input type="hidden" name="token" value="${escapeHtml(token)}">
+  <label for="password">New password</label>
+  <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+  <div class="hint">At least 8 characters, including uppercase, lowercase, a number, and a special character.</div>
+  <button type="submit">Reset password</button>
+</form>`,
+	);
+});
+
 // ---- POST /auth/reset-password ---------------------------------------
 
 authRoutes.post("/reset-password", rateLimit("reset-password"), async (c) => {
-	let body: { token?: string; password?: string };
-	try {
-		body = await c.req.json();
-	} catch {
-		return error(c, 400, "INVALID_REQUEST", "Invalid request body");
+	const contentType = (c.req.header("content-type") ?? "").toLowerCase();
+	const isForm = contentType.includes("application/x-www-form-urlencoded") || contentType.includes("multipart/form-data");
+	let token = "";
+	let password = "";
+	if (isForm) {
+		let body: Record<string, unknown>;
+		try {
+			body = (await c.req.parseBody()) as Record<string, unknown>;
+		} catch {
+			return htmlResponse(
+				c,
+				400,
+				"Reset failed",
+				`<p class="hint error">The form could not be read. Please try again.</p>${appLink(c)}`,
+			);
+		}
+		token = typeof body.token === "string" ? body.token : "";
+		password = typeof body.password === "string" ? body.password : "";
+	} else {
+		let body: { token?: string; password?: string };
+		try {
+			body = await c.req.json();
+		} catch {
+			return error(c, 400, "INVALID_REQUEST", "Invalid request body");
+		}
+		token = body.token ?? "";
+		password = body.password ?? "";
 	}
-	const token = body.token ?? "";
-	const password = body.password ?? "";
 	if (!token || !password) {
-		return error(c, 400, "VALIDATION_ERROR", "token and password are required");
+		return isForm
+			? htmlResponse(c, 400, "Reset failed", `<p class="hint error">Token and password are required.</p>${appLink(c)}`)
+			: error(c, 400, "VALIDATION_ERROR", "token and password are required");
 	}
 
 	const env = c.env;
-	const hash = tokenHash(token);
-	const pr = (await env.DB.prepare(
-		"SELECT id, user_id, token_hash, expires_at, used_at, created_at FROM password_resets WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
-	)
-		.bind(hash, nowISO())
-		.first()) as { user_id: string } | null;
-	if (!pr) {
-		return error(c, 400, "INVALID_TOKEN", "Invalid or expired reset token");
+	const result = await resetPasswordWithToken(env, token, password, clientIP(c), userAgent(c));
+	if (!result.ok) {
+		return isForm
+			? htmlResponse(c, 400, "Reset failed", `<p class="hint error">${escapeHtml(result.message)}</p>${appLink(c)}`)
+			: error(c, 400, result.code, result.message);
 	}
-
-	const passwordError = validatePassword(password);
-	if (passwordError) {
-		return error(c, 400, "INVALID_PASSWORD", passwordError);
-	}
-
-	const user = await getUserByID(env, pr.user_id);
-	if (!user) {
-		return error(c, 400, "INVALID_TOKEN", "Invalid or expired reset token");
-	}
-
-	const passwordHash = await hashPassword(password, intEnv(env.PBKDF2_ITERATIONS, 310000));
-	await env.DB.prepare("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?").bind(passwordHash, nowISO(), user.id).run();
-	await env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(nowISO(), user.id).run();
-	await env.DB.prepare("UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL").bind(nowISO(), user.id).run();
-	await audit(env, user.id, "password_reset", clientIP(c), userAgent(c));
+	const user = result.user;
 	c.executionCtx.waitUntil(sendSecurityNotification(env, user.email, "Your Ilm Nafi password was reset. If this was not you, contact support."));
 	c.executionCtx.waitUntil(
 		createNotification(
@@ -429,6 +598,14 @@ authRoutes.post("/reset-password", rateLimit("reset-password"), async (c) => {
 		),
 	);
 
+	if (isForm) {
+		return htmlResponse(
+			c,
+			200,
+			"Password reset",
+			`<p class="hint ok">Your password has been reset. All previous sessions have been signed out.</p>${appLink(c, "Open Ilm Nafi and sign in")}`,
+		);
+	}
 	return ok(c, { message: "Password has been reset successfully" });
 });
 
@@ -470,6 +647,8 @@ authRoutes.get("/sessions", authRequired, async (c) => {
 authRoutes.delete("/delete-account", authRequired, async (c) => {
 	const userId = c.get("userId");
 	await c.env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(nowISO(), userId).run();
+	await c.env.DB.prepare("DELETE FROM push_devices WHERE user_id = ?").bind(userId).run();
+	await c.env.DB.prepare("DELETE FROM push_subscriptions WHERE user_id = ?").bind(userId).run();
 	await c.env.DB.prepare("DELETE FROM user_profiles WHERE user_id = ?").bind(userId).run();
 	await c.env.DB.prepare("UPDATE users SET deleted_at = ? WHERE id = ?").bind(nowISO(), userId).run();
 	await audit(c.env, userId, "account_deleted", clientIP(c), userAgent(c));

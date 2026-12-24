@@ -1,6 +1,7 @@
 import { Hono } from "hono";
-import type { AppEnv } from "../lib/env";
-import { nowISO, todayUTC } from "../lib/security";
+import type { AppEnv, Env } from "../lib/env";
+import { nowISO } from "../lib/security";
+import { isValidTimezone } from "../lib/prayer";
 import { authRequired } from "../middleware/auth";
 import { created, error, ok } from "../lib/response";
 
@@ -23,9 +24,55 @@ function parseID(value: string): number | null {
 	return Number.isFinite(n) ? n : null;
 }
 
+async function getUserTimezone(env: Env, userId: string): Promise<string> {
+	const row = (await env.DB.prepare("SELECT settings FROM user_settings WHERE user_id = ?").bind(userId).first()) as
+		| { settings: string }
+		| null;
+	if (!row) return "UTC";
+	try {
+		const settings = JSON.parse(row.settings) as { timezone?: unknown };
+		if (typeof settings.timezone === "string" && isValidTimezone(settings.timezone)) {
+			return settings.timezone;
+		}
+	} catch {
+		// malformed settings fall back to UTC
+	}
+	return "UTC";
+}
+
+function localDateInTz(date: Date, timezone: string): string | null {
+	try {
+		return new Intl.DateTimeFormat("en-CA", {
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+			timeZone: timezone,
+		}).format(date);
+	} catch {
+		return null;
+	}
+}
+
+/** Add/subtract whole days on a YYYY-MM-DD date without DST drift. */
+function shiftDate(date: string, deltaDays: number): string {
+	const d = new Date(`${date}T00:00:00Z`);
+	d.setUTCDate(d.getUTCDate() + deltaDays);
+	return d.toISOString().slice(0, 10);
+}
+
+async function resolveUserDate(env: Env, userId: string, requested?: string): Promise<string> {
+	if (requested && /^\d{4}-\d{2}-\d{2}$/.test(requested)) return requested;
+	const timezone = await getUserTimezone(env, userId);
+	return localDateInTz(new Date(), timezone) ?? new Date().toISOString().slice(0, 10);
+}
+
+const CATEGORY_EXISTS = "EXISTS (SELECT 1 FROM adhkar a WHERE a.category_id = dhikr_categories.id AND a.is_active = 1)";
+
 // GET /adhkar/categories
 adhkarRoutes.get("/categories", async (c) => {
-	const res = await c.env.DB.prepare(`SELECT ${CATEGORY_COLS} FROM dhikr_categories WHERE is_active = 1 ORDER BY sort_order ASC`).all();
+	const res = await c.env.DB.prepare(
+		`SELECT ${CATEGORY_COLS} FROM dhikr_categories WHERE is_active = 1 AND ${CATEGORY_EXISTS} ORDER BY sort_order ASC`,
+	).all();
 	return ok(c, res.results);
 });
 
@@ -68,7 +115,7 @@ adhkarProtected.post("/:id/complete", authRequired, async (c) => {
 	if (!dhikr) return error(c, 404, "NOT_FOUND", "ADHKAR_NOT_FOUND");
 
 	const userId = c.get("userId");
-	const date = todayUTC();
+	const date = await resolveUserDate(c.env, userId);
 	const required = dhikr.repeat_count > 0 ? dhikr.repeat_count : 1;
 
 	const existing = (await c.env.DB.prepare(
@@ -107,7 +154,7 @@ adhkarProtected.post("/:id/complete", authRequired, async (c) => {
 // GET /adhkar/progress/today?date=
 adhkarProtected.get("/progress/today", authRequired, async (c) => {
 	const userId = c.get("userId");
-	const date = c.req.query("date") || todayUTC();
+	const date = await resolveUserDate(c.env, userId, c.req.query("date"));
 	const progress: Record<string, unknown> = { date };
 
 	const catName = async (name: string): Promise<number> => {
@@ -154,11 +201,11 @@ adhkarProtected.get("/progress/history", authRequired, async (c) => {
 	const userId = c.get("userId");
 	let days = parseInt(c.req.query("days") ?? "", 10);
 	if (!Number.isFinite(days) || days <= 0) days = 7;
+	days = Math.min(days, 90);
+	const todayLocal = await resolveUserDate(c.env, userId);
 	const history: unknown[] = [];
 	for (let i = 0; i < days; i++) {
-		const d = new Date();
-		d.setUTCDate(d.getUTCDate() - i);
-		const date = d.toISOString().slice(0, 10);
+		const date = shiftDate(todayLocal, -i);
 		const res = await c.env.DB.prepare(
 			`SELECT id, user_id, dhikr_id, completion_date, completed_count, required_count, completed_at, created_at
 			 FROM adhkar_completion WHERE user_id = ? AND completion_date = ?`,

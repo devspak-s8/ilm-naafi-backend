@@ -3,3 +3,8 @@
 JWT_ACCESS_SECRET=your-access-secret-key-change-in-production-min-32-chars
 QURAN_FOUNDATION_CLIENT_ID=
 QURAN_FOUNDATION_CLIENT_SECRET=
+# Native push (optional locally): paste Firebase service-account JSON or set the 3 separate vars.
+FCM_SERVICE_ACCOUNT_JSON=
+# FCM_PROJECT_ID=
+# FCM_CLIENT_EMAIL=
+# FCM_PRIVATE_KEY=

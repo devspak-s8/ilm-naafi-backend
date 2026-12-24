@@ -204,7 +204,9 @@ quranProtected.put("/progress", async (c) => {
 	if (surahID <= 0 || ayahID <= 0) {
 		return error(c, 400, "INVALID_REQUEST", "Valid surah_id and ayah_id are required");
 	}
-	const ayah = await c.env.DB.prepare("SELECT id FROM quran_ayahs WHERE surah_id = ? AND ayah_number = ?").bind(surahID, ayahID).first();
+	const ayah = (await c.env.DB.prepare("SELECT id FROM quran_ayahs WHERE surah_id = ? AND ayah_number = ?")
+		.bind(surahID, ayahID)
+		.first()) as { id: number } | null;
 	if (!ayah) return error(c, 400, "VALIDATION_ERROR", "INVALID_READING_POSITION");
 
 	await c.env.DB.prepare(
@@ -216,7 +218,7 @@ quranProtected.put("/progress", async (c) => {
 		   last_page_number = excluded.last_page_number,
 		   updated_at = excluded.updated_at`,
 	)
-		.bind(c.get("userId"), surahID, ayahID, body.page_number ?? null, nowISO())
+		.bind(c.get("userId"), surahID, ayah.id, body.page_number ?? null, nowISO())
 		.run();
 	await c.env.DB.prepare("INSERT INTO quran_reading_history (user_id, surah_id, ayah_id, started_at) VALUES (?, ?, ?, ?)")
 		.bind(c.get("userId"), surahID, ayahID, nowISO())

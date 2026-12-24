@@ -83,6 +83,8 @@ userRoutes.put("/profile", async (c) => {
 userRoutes.delete("/delete-account", async (c) => {
 	const userId = c.get("userId");
 	await c.env.DB.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(nowISO(), userId).run();
+	await c.env.DB.prepare("DELETE FROM push_devices WHERE user_id = ?").bind(userId).run();
+	await c.env.DB.prepare("DELETE FROM push_subscriptions WHERE user_id = ?").bind(userId).run();
 	await c.env.DB.prepare("DELETE FROM user_profiles WHERE user_id = ?").bind(userId).run();
 	await c.env.DB.prepare("UPDATE users SET deleted_at = ? WHERE id = ?").bind(nowISO(), userId).run();
 	await c.env.DB.prepare(

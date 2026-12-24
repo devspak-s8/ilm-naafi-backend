@@ -3,7 +3,8 @@ import type { AppEnv, Env } from "../lib/env";
 import { nowISO } from "../lib/security";
 import { authRequired } from "../middleware/auth";
 import { error, ok } from "../lib/response";
-import { sendPush } from "../lib/webpush";
+import { pushToUser } from "../lib/push";
+import type { PushNotificationPayload } from "../lib/fcm";
 
 export const notificationRoutes = new Hono<AppEnv>();
 
@@ -15,6 +16,7 @@ export async function createNotification(
 	title: string,
 	body: string,
 	data?: unknown,
+	pushOptions?: Partial<Pick<PushNotificationPayload, "sound" | "androidSound" | "channel" | "route">>,
 ): Promise<void> {
 	await env.DB.prepare(
 		"INSERT INTO notifications (user_id, type, title, body, data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -22,26 +24,16 @@ export async function createNotification(
 		.bind(userId, type, title, body, data ? JSON.stringify(data) : null, nowISO())
 		.run();
 
-	// Web push to subscribed devices (if VAPID is configured).
-	if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_JWK) {
-		try {
-			const subs = (await env.DB.prepare(
-				"SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?",
-			)
-				.bind(userId)
-				.all()) as unknown as { results: { endpoint: string; p256dh: string; auth: string }[] };
-			const payload = JSON.stringify({ type, title, body, data: data ?? null });
-			for (const sub of subs.results) {
-				try {
-					await sendPush(env, sub, payload);
-				} catch (e) {
-					console.error("push send failed for subscription", e);
-				}
-			}
-		} catch (e) {
-			console.error("push preparation failed", e);
-		}
-	}
+	await pushToUser(env, userId, {
+		type,
+		title,
+		body,
+		data: (data && typeof data === "object" ? (data as Record<string, unknown>) : undefined),
+		channel: pushOptions?.channel ?? "general",
+		sound: pushOptions?.sound ?? "default",
+		androidSound: pushOptions?.androidSound,
+		route: pushOptions?.route,
+	});
 }
 
 notificationRoutes.use("*", authRequired);
@@ -84,6 +76,73 @@ notificationRoutes.post("/read-all", async (c) => {
 		.bind(nowISO(), c.get("userId"))
 		.run();
 	return ok(c, { status: "ok" });
+});
+
+// ---- native mobile push devices (FCM) -------------------------------------
+
+// POST /notifications/devices
+notificationRoutes.post("/devices", async (c) => {
+	let body: {
+		token?: string;
+		platform?: string;
+		device_id?: string;
+		app_version?: string;
+	};
+	try {
+		body = await c.req.json();
+	} catch {
+		return error(c, 400, "INVALID_REQUEST", "Invalid request body");
+	}
+	const token = (body.token ?? "").trim();
+	const platform = (body.platform ?? "").trim().toLowerCase();
+	if (token.length < 20 || token.length > 4096) {
+		return error(c, 400, "VALIDATION_ERROR", "A valid FCM device token is required");
+	}
+	if (platform !== "android" && platform !== "ios") {
+		return error(c, 400, "VALIDATION_ERROR", "platform must be android or ios");
+	}
+	const deviceID = typeof body.device_id === "string" ? body.device_id.slice(0, 200) : null;
+	const appVersion = typeof body.app_version === "string" ? body.app_version.slice(0, 50) : null;
+	const now = nowISO();
+	await c.env.DB.prepare(
+		`INSERT INTO push_devices (user_id, token, platform, device_id, app_version, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT (token) DO UPDATE SET
+		   user_id = excluded.user_id,
+		   platform = excluded.platform,
+		   device_id = excluded.device_id,
+		   app_version = excluded.app_version,
+		   updated_at = excluded.updated_at`,
+	)
+		.bind(c.get("userId"), token, platform, deviceID, appVersion, now, now)
+		.run();
+	return ok(c, { status: "ok" });
+});
+
+// DELETE /notifications/devices  body: { token }
+notificationRoutes.delete("/devices", async (c) => {
+	let body: { token?: string };
+	try {
+		body = await c.req.json();
+	} catch {
+		return error(c, 400, "INVALID_REQUEST", "Invalid request body");
+	}
+	const token = (body.token ?? "").trim();
+	if (!token) return error(c, 400, "INVALID_REQUEST", "token is required");
+	await c.env.DB.prepare("DELETE FROM push_devices WHERE user_id = ? AND token = ?")
+		.bind(c.get("userId"), token)
+		.run();
+	return ok(c, { status: "deleted" });
+});
+
+// GET /notifications/devices
+notificationRoutes.get("/devices", async (c) => {
+	const res = await c.env.DB.prepare(
+		"SELECT id, platform, device_id, app_version, created_at, updated_at FROM push_devices WHERE user_id = ? ORDER BY updated_at DESC",
+	)
+		.bind(c.get("userId"))
+		.all();
+	return ok(c, res.results);
 });
 
 // ---- web push subscriptions ------------------------------------------------

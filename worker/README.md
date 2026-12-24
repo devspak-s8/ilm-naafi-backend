@@ -104,18 +104,22 @@ automatically.
 
 Same as the Go backend, plus the dua module which was never wired in Go:
 
-- `/auth/*` — register, login, logout, refresh, verify-email,
+- `/auth/*` - register, login, logout, refresh, verify-email,
   resend-verification, forgot-password, reset-password, me, sessions,
-  delete-account
-- `/user/*` — me, profile, delete-account, sessions
-- `/quran/*` — surahs, ayahs, juz, search, reciters, audio, bookmarks,
-  progress, continue
+  delete-account. The emailed verify-email and reset-password links open
+  browser-friendly GET pages on the API domain; the JSON POST endpoints
+  continue to work for the app.
+- `/user/*` - me, profile, delete-account, sessions
+- `/quran/*` - surahs, ayahs, juz, search, reciters, audio, bookmarks,
+  progress, continue. `quran_surahs` and `quran_ayahs` are seeded from the
+  imported QuranEnc Hafs text (see Seeding content data).
 - `/api/v1/quran/*` — Quran Foundation content (chapters, verses, juz,
   pages, search, resources)
 - `/adhkar/*` — categories, adhkar, completions, progress, reminders
 - `/dua/*` — categories, duas (newly wired)
-- `/notifications` — user notifications (list, mark read, read-all)
-- `/notifications/push/subscribe|unsubscribe|subscriptions` — Web Push
+- `/notifications` - user notifications (list, mark read, read-all),
+  native devices (`GET|POST|DELETE /notifications/devices`)
+- `/notifications/push/subscribe|unsubscribe|subscriptions` - Web Push
   (VAPID; subscriptions received from the browser Push API)
 - `/auth/passkeys/*` — WebAuthn passkeys (register options/verify,
   login options/verify, list, delete)
@@ -316,12 +320,27 @@ Greenwich meridian) and a UTC fallback for users with no timezone.
   enabled adhkar reminders whose time fell inside the window.
 - Reminder `time` values are the user's **local time**; the timezone comes
   from `user_settings` (`{"timezone": "Africa/Lagos"}`), default `UTC`.
-- Notifications are also **pushed** to the user's devices when they've
-  subscribed via `POST /notifications/push/subscribe` with a browser
-  `PushSubscription` (`endpoint`, `keys.p256dh`, `keys.auth`).
-- VAPID keys: `VAPID_PUBLIC_KEY` (vars) + `VAPID_PRIVATE_JWK` (secret) —
-  an ES256 P-256 JWK. Generate a fresh pair with:
-  `node -e "const{generateKeyPairSync}=require('node:crypto');const{k}=generateKeyPairSync('ec',{namedCurve:'P-256'});console.log(JSON.stringify(k.export({format:'jwk'})))"`
+- Notifications are also **pushed** to the user's devices:
+  - Native Android/iOS Flutter app: register the FCM token with
+    `POST /notifications/devices` `{ token, platform: "android"|"ios",
+    device_id?, app_version? }`, list with `GET /notifications/devices`,
+    remove on logout with `DELETE /notifications/devices` `{ token }`.
+    The Worker sends FCM HTTP v1 (`src/lib/fcm.ts`). Required secrets:
+    `FCM_SERVICE_ACCOUNT_JSON` (full Firebase service-account JSON), or
+    `FCM_PROJECT_ID` + `FCM_CLIENT_EMAIL` + `FCM_PRIVATE_KEY` (PKCS#8 PEM).
+    Invalid/unregistered tokens are pruned automatically. Without these
+    secrets, native push is skipped and everything else still works.
+  - Prayer alerts include channel/sound hints for the app:
+    `prayer_before` (iOS sound `salah_before.caf`, Android raw resource
+    `salah_before`) and `prayer_adhan` (iOS `adhan.caf`, Android `adhan`);
+    adhkar reminders use channel `adhkar_reminder` / default sound. The
+    Flutter app must bundle those sound files and create matching Android
+    notification channels.
+  - Web/PWA: subscribe via `POST /notifications/push/subscribe` with a
+    browser `PushSubscription` (`endpoint`, `keys.p256dh`, `keys.auth`).
+    VAPID keys: `VAPID_PUBLIC_KEY` (vars) + `VAPID_PRIVATE_JWK` (secret) —
+    an ES256 P-256 JWK. Generate a fresh pair with:
+    `node -e "const{generateKeyPairSync}=require('node:crypto');const{k}=generateKeyPairSync('ec',{namedCurve:'P-256'});console.log(JSON.stringify(k.export({format:'jwk'})))"`
 
 Response envelope: `{ "success": true, "data": ... }` /
 `{ "success": false, "error": { "code", "message" } }`.
@@ -400,10 +419,30 @@ YousefAsalya/Islamic-Pro-azkar-API, uthumany/hisn-al-muslim-api).
 ```bash
 # production
 npx wrangler d1 execute ilm-naafi-db --remote --file=./seed/hisnul_muslim_seed.sql
+npx wrangler d1 execute ilm-naafi-db --remote --file=./seed/duas_seed.sql
 
 # local
 npx wrangler d1 execute ilm-naafi-db --local --file=./seed/hisnul_muslim_seed.sql
+npx wrangler d1 execute ilm-naafi-db --local --file=./seed/duas_seed.sql
 ```
+
+`seed/duas_seed.sql` adds nine topical dua categories (ids 1001-1009:
+Protection, Forgiveness, Guidance, Family, Travel, Health, Rizq, Patience,
+General) and 67 duas copied from the already-sourced Hisnul Muslim adhkar
+rows, preserving references, Arabic, translation and transliteration. Both
+seed files are idempotent; apply `duas_seed.sql` after the Hisnul Muslim
+seed (the latter deletes `duas` before re-seeding `adhkar`).
+
+Local Quran tables are seeded from the imported QuranEnc Uthmanic Hafs text:
+
+```bash
+npx wrangler d1 execute ilm-naafi-db --remote --file=./seed/local_quran_from_quranenc.sql
+```
+
+That fills `quran_surahs` (114) and `quran_ayahs` (6,236, with juz numbers
+and sajdah markers) from `quranenc_arabic_text`, together with Quran
+Foundation chapter metadata. Quran translations/tafsir and audio should still
+be read from the QuranEnc/Quran Foundation endpoints, not from a local copy.
 
 To rebuild the seed SQL after changing the source datasets:
 

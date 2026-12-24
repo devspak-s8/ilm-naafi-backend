@@ -25,9 +25,13 @@ function parseID(value: string): number | null {
 	return Number.isFinite(n) ? n : null;
 }
 
+const CATEGORY_EXISTS = "EXISTS (SELECT 1 FROM duas d WHERE d.category_id = dhikr_categories.id AND d.is_active = 1)";
+
 // GET /dua/categories
 duaRoutes.get("/categories", async (c) => {
-	const res = await c.env.DB.prepare(`SELECT ${CATEGORY_COLS} FROM dhikr_categories WHERE is_active = 1 ORDER BY sort_order ASC`).all();
+	const res = await c.env.DB.prepare(
+		`SELECT ${CATEGORY_COLS} FROM dhikr_categories WHERE is_active = 1 AND ${CATEGORY_EXISTS} ORDER BY sort_order ASC`,
+	).all();
 	return ok(c, res.results);
 });
 

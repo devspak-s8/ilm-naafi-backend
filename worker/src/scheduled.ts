@@ -1,7 +1,7 @@
 ﻿import type { Env } from "./lib/env";
 import { nowISO } from "./lib/security";
 import { computePrayerTimes, isValidTimezone } from "./lib/prayer";
-import { sendPush } from "./lib/webpush";
+import { pushToUser } from "./lib/push";
 
 /**
  * Adhkar reminder scheduler â€” runs on a Cron Trigger every 10 minutes.
@@ -83,30 +83,15 @@ export async function runAdhkarReminders(env: Env): Promise<void> {
 			.run();
 
 		// Push to the user's devices (never let push failures break the cron)
-		if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_JWK) {
-			try {
-				const subs = (await env.DB.prepare(
-					"SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?",
-				)
-					.bind(rem.user_id)
-					.all()) as unknown as { results: { endpoint: string; p256dh: string; auth: string }[] };
-				const payload = JSON.stringify({
-					type: "adhkar_reminder",
-					title: `Time for ${categoryName}`,
-					body: `Your reminder for ${categoryName} is due.`,
-					data: { category_id: rem.category_id, time: rem.time },
-				});
-				for (const sub of subs.results) {
-					try {
-						await sendPush(env, sub, payload);
-					} catch (e) {
-						console.error("push send failed for subscription", e);
-					}
-				}
-			} catch (e) {
-				console.error("push preparation failed", e);
-			}
-		}
+		await pushToUser(env, rem.user_id, {
+			type: "adhkar_reminder",
+			title: `Time for ${categoryName}`,
+			body: `Your reminder for ${categoryName} is due.`,
+			data: { category_id: rem.category_id, time: rem.time, timezone },
+			channel: "adhkar_reminder",
+			sound: "default",
+			route: "/adhkar",
+		});
 
 		await env.DB.prepare("UPDATE adhkar_reminders SET last_reminded_at = ? WHERE id = ?")
 			.bind(nowISO(), rem.id)
@@ -198,15 +183,23 @@ export async function runPrayerAlerts(env: Env): Promise<void> {
 			const candidates = [
 				{
 					key: `${date}:${name}:before`,
+					kind: "before" as const,
 					dueMs: at.getTime() - beforeMinutes * 60_000,
 					title: `${label(name)} in ${beforeMinutes} minutes`,
 					body: `${label(name)} is at ${hhmmInTz(at, timezone) ?? ""}.`,
+					channel: "prayer_before",
+					sound: "salah_before.caf",
+					androidSound: "salah_before",
 				},
 				{
 					key: `${date}:${name}:adhan`,
+					kind: "adhan" as const,
 					dueMs: at.getTime(),
 					title: `It is time for ${label(name)}`,
 					body: `${label(name)} has begun.`,
+					channel: "prayer_adhan",
+					sound: "adhan.caf",
+					androidSound: "adhan",
 				},
 			];
 
@@ -228,6 +221,14 @@ export async function runPrayerAlerts(env: Env): Promise<void> {
 				}
 				if (!changes) continue; // already fired
 
+				const alertData = {
+					prayer: name,
+					date,
+					timezone,
+					kind: candidate.kind,
+					sound: candidate.sound,
+					channel: candidate.channel,
+				};
 				try {
 					await env.DB.prepare(
 						"INSERT INTO notifications (user_id, type, title, body, data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -237,7 +238,7 @@ export async function runPrayerAlerts(env: Env): Promise<void> {
 							"prayer_alert",
 							candidate.title,
 							candidate.body,
-							JSON.stringify({ prayer: name, date, timezone, kind: candidate.key.split(":").pop() }),
+							JSON.stringify(alertData),
 							nowISO(),
 						)
 						.run();
@@ -249,7 +250,11 @@ export async function runPrayerAlerts(env: Env): Promise<void> {
 					type: "prayer_alert",
 					title: candidate.title,
 					body: candidate.body,
-					data: { prayer: name, date, timezone },
+					data: alertData,
+					channel: candidate.channel,
+					sound: candidate.sound,
+					androidSound: candidate.androidSound,
+					route: "/prayer",
 				});
 
 				fired += 1;
@@ -269,34 +274,6 @@ function label(name: string): string {
 		isha: "Isha",
 	};
 	return map[name] ?? name;
-}
-
-/** Send a push payload to every subscription for a user; never throws. */
-export async function pushToUser(
-	env: Env,
-	userId: string,
-	payload: Record<string, unknown>,
-): Promise<void> {
-	if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_JWK) return;
-	try {
-		const subs = (await env.DB.prepare(
-			"SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?",
-		)
-			.bind(userId)
-			.all()) as unknown as {
-			results: { endpoint: string; p256dh: string; auth: string }[];
-		};
-		const body = JSON.stringify(payload);
-		for (const sub of subs.results) {
-			try {
-				await sendPush(env, sub, body);
-			} catch (e) {
-				console.error("push send failed for subscription", e);
-			}
-		}
-	} catch (e) {
-		console.error("push preparation failed", e);
-	}
 }
 
 /** HH:MM in a given IANA timezone, or null if the timezone is invalid. */

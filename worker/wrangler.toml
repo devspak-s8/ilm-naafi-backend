@@ -26,11 +26,18 @@ remote = true
 [triggers]
 crons = ["* * * * *"]
 
+# Native mobile push uses FCM HTTP v1. Set secrets with wrangler:
+#   npx wrangler secret put FCM_SERVICE_ACCOUNT_JSON
+# (paste the full Firebase service-account JSON), or set FCM_PROJECT_ID +
+# FCM_CLIENT_EMAIL + FCM_PRIVATE_KEY. When absent, native push is skipped and
+# notifications still work in-app / Web Push.
+
 [vars]
 JWT_ISSUER = "ilm-nafi"
 ACCESS_TOKEN_EXPIRATION = "900"
 REFRESH_TOKEN_EXPIRATION = "604800"
 APP_URL = "https://api.ilm-naafi.com"
+FRONTEND_URL = "https://ilm-naafi.com"
 EMAIL_FROM = "noreply@ilm-naafi.com"
 EMAIL_FROM_NAME = "Ilm Nafi"
 RATE_LIMIT_REQUESTS = "10"

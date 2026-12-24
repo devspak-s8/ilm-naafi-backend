@@ -12,6 +12,7 @@ export interface Env {
 	ACCESS_TOKEN_EXPIRATION: string;
 	REFRESH_TOKEN_EXPIRATION: string;
 	APP_URL: string;
+	FRONTEND_URL?: string;
 	EMAIL_FROM: string;
 	EMAIL_FROM_NAME: string;
 	CORS_ALLOWED_ORIGINS: string;
@@ -31,6 +32,11 @@ export interface Env {
 	VAPID_PUBLIC_KEY: string;
 	VAPID_PRIVATE_JWK: string;
 	SUNNAH_API_KEY?: string;
+	/** Native push (Firebase Cloud Messaging HTTP v1). */
+	FCM_SERVICE_ACCOUNT_JSON?: string;
+	FCM_PROJECT_ID?: string;
+	FCM_CLIENT_EMAIL?: string;
+	FCM_PRIVATE_KEY?: string;
 }
 
 export type AppEnv = {
