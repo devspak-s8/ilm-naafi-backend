@@ -1,16 +1,13 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../lib/env";
-import { notFound, validation } from "../lib/errors";
 import { nowISO } from "../lib/security";
 import { authRequired } from "../middleware/auth";
-import { created, error, handleError, ok } from "../lib/response";
+import { created, error, ok } from "../lib/response";
 
 export const quranRoutes = new Hono<AppEnv>();
 
 const SURAH_COLS = "id, number, name, arabic_name, english_name, revelation_type, ayah_count, page_number, created_at, updated_at";
 const AYAH_COLS = "id, surah_id, ayah_number, text, page_number, juz_number, hizb_number, rub_el_hizb, sajdah, created_at";
-const RECITER_COLS = "id, name, arabic_name, identifier, description, audio_base_url, is_active, created_at, updated_at";
-const AUDIO_COLS = "id, reciter_id, surah_id, ayah_id, audio_url, duration_ms, start_ms, end_ms, format, created_at";
 
 function rowToBool(value: unknown): boolean {
 	return value === 1 || value === true || value === "1";
@@ -97,46 +94,6 @@ quranRoutes.get("/search", async (c) => {
 		.bind(`%${query}%`, limit)
 		.all();
 	return ok(c, results.results);
-});
-
-// GET /quran/reciters
-quranRoutes.get("/reciters", async (c) => {
-	const res = await c.env.DB.prepare(`SELECT ${RECITER_COLS} FROM quran_reciters WHERE is_active = 1 ORDER BY name ASC`).all();
-	return ok(c, res.results);
-});
-
-// GET /quran/reciters/:id
-quranRoutes.get("/reciters/:id", async (c) => {
-	const id = parseID(c.req.param("id"));
-	if (id === null) return error(c, 400, "INVALID_RECITER_ID", "Invalid reciter id");
-	const reciter = await c.env.DB.prepare(`SELECT ${RECITER_COLS} FROM quran_reciters WHERE id = ?`).bind(id).first();
-	if (!reciter) return error(c, 404, "NOT_FOUND", "RECITER_NOT_FOUND");
-	return ok(c, reciter);
-});
-
-// GET /quran/audio/surah/:surahID?reciter=
-quranRoutes.get("/audio/surah/:surahID", async (c) => {
-	const surahID = parseID(c.req.param("surahID"));
-	const reciterID = parseInt(c.req.query("reciter") ?? "", 10);
-	if (surahID === null) return error(c, 400, "INVALID_SURAH_ID", "Invalid surah id");
-	if (!Number.isFinite(reciterID) || reciterID <= 0) return error(c, 400, "INVALID_RECITER_ID", "Invalid reciter id");
-	const res = await c.env.DB.prepare(`SELECT ${AUDIO_COLS} FROM quran_audio WHERE surah_id = ? AND reciter_id = ? ORDER BY ayah_id ASC`)
-		.bind(surahID, reciterID)
-		.all();
-	return ok(c, res.results);
-});
-
-// GET /quran/audio/ayah/:ayahID?reciter=
-quranRoutes.get("/audio/ayah/:ayahID", async (c) => {
-	const ayahID = parseID(c.req.param("ayahID"));
-	const reciterID = parseInt(c.req.query("reciter") ?? "", 10);
-	if (ayahID === null) return error(c, 400, "INVALID_AYAH_ID", "Invalid ayah id");
-	if (!Number.isFinite(reciterID) || reciterID <= 0) return error(c, 400, "INVALID_RECITER_ID", "Invalid reciter id");
-	const audio = await c.env.DB.prepare(`SELECT ${AUDIO_COLS} FROM quran_audio WHERE ayah_id = ? AND reciter_id = ?`)
-		.bind(ayahID, reciterID)
-		.first();
-	if (!audio) return error(c, 404, "NOT_FOUND", "AUDIO_NOT_FOUND");
-	return ok(c, audio);
 });
 
 // ---- authenticated quran routes --------------------------------------

@@ -7,6 +7,7 @@ import { runAdhkarReminders, runPrayerAlerts } from "./scheduled";
 import { authRoutes } from "./routes/auth";
 import { userRoutes } from "./routes/user";
 import { quranRoutes } from "./routes/quran";
+import { quranAudioRoutes } from "./routes/quran-audio";
 import { contentRoutes } from "./routes/content";
 import { adhkarRoutes } from "./routes/adhkar";
 import { duaRoutes } from "./routes/dua";
@@ -83,6 +84,7 @@ app.route("/notifications", notificationRoutes);
 // by quranRoutes' protected sub-router.
 app.route("/quran/translations", quranEncRoutes);
 app.route("/scholarships", scholarshipRoutes);
+app.route("/quran", quranAudioRoutes);
 app.route("/quran", quranRoutes);
 app.route("/api/v1/quran", contentRoutes);
 app.route("/adhkar", adhkarRoutes);

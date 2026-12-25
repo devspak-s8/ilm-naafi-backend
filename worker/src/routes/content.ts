@@ -1,8 +1,7 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
-import type { AppEnv, Env } from "../lib/env";
-import { intEnv } from "../lib/env";
-import { newAppError } from "../lib/errors";
+import type { AppEnv } from "../lib/env";
+import { QURAN_PROVIDER, quranProviderGet } from "../lib/quran-provider";
 import { error, handleError, ok } from "../lib/response";
 
 // ---- provider types -----------------------------------------------------
@@ -24,137 +23,7 @@ export interface SearchQuery {
 	translationIds: string;
 }
 
-// ---- provider -----------------------------------------------------------
-
-const PROVIDER = "quran_foundation";
-
-interface ProviderConfig {
-	apiBaseURL: string;
-	oauthBaseURL: string;
-	clientID: string;
-	clientSecret: string;
-	timeoutSeconds: number;
-}
-
-let tokenCache: { token: string; expiresAt: number } | null = null;
-
-function providerConfig(env: Env): ProviderConfig {
-	const production = env.QURAN_FOUNDATION_ENV === "production";
-	return {
-		apiBaseURL: (env.QURAN_FOUNDATION_API_BASE_URL || (production ? "https://apis.quran.foundation" : "https://apis-prelive.quran.foundation")).replace(/\/+$/, ""),
-		oauthBaseURL: (env.QURAN_FOUNDATION_OAUTH_BASE_URL || (production ? "https://oauth2.quran.foundation" : "https://prelive-oauth2.quran.foundation")).replace(/\/+$/, ""),
-		clientID: env.QURAN_FOUNDATION_CLIENT_ID ?? "",
-		clientSecret: env.QURAN_FOUNDATION_CLIENT_SECRET ?? "",
-		timeoutSeconds: Math.max(1, intEnv(env.QURAN_PROVIDER_TIMEOUT, 15)),
-	};
-}
-
-async function fetchWithTimeout(url: string, init: RequestInit, timeoutSeconds: number): Promise<Response> {
-	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
-	try {
-		return await fetch(url, { ...init, signal: controller.signal });
-	} finally {
-		clearTimeout(timer);
-	}
-}
-
-async function oauthToken(cfg: ProviderConfig): Promise<string> {
-	if (tokenCache && tokenCache.expiresAt > Date.now()) return tokenCache.token;
-	if (!cfg.clientID || !cfg.clientSecret) {
-		throw newAppError(503, "QURAN_PROVIDER_UNAVAILABLE", "Quran Foundation credentials are not configured");
-	}
-	// "content search" requires QF approval for search; fall back to content-only.
-	for (const scope of ["content search", "content"]) {
-		const body = new URLSearchParams({ grant_type: "client_credentials", scope });
-		const res = await fetchWithTimeout(
-			`${cfg.oauthBaseURL}/oauth2/token`,
-			{
-				method: "POST",
-				headers: {
-					"content-type": "application/x-www-form-urlencoded",
-					authorization: `Basic ${btoa(`${cfg.clientID}:${cfg.clientSecret}`)}`,
-				},
-				body: body.toString(),
-			},
-			cfg.timeoutSeconds,
-		);
-		if (res.status === 400 || res.status === 401) {
-			console.error(`Quran OAuth rejected scope "${scope}": ${res.status} ${await res.text().catch(() => "").then((t) => t.slice(0, 300))}`);
-			continue;
-		}
-		if (!res.ok) throw providerStatusError(res.status);
-		const data = (await res.json()) as { access_token?: string; expires_in?: number };
-		if (!data.access_token) throw newAppError(502, "QURAN_PROVIDER_INVALID_RESPONSE", "token response did not contain access_token");
-		const expires = data.expires_in && data.expires_in > 0 ? data.expires_in : 3600;
-		tokenCache = { token: data.access_token, expiresAt: Date.now() + (expires - 60) * 1000 };
-		return data.access_token;
-	}
-	throw newAppError(502, "QURAN_PROVIDER_UNAUTHORIZED", "OAuth token request rejected for all scopes");
-}
-
-function providerStatusError(status: number) {
-	switch (status) {
-		case 400:
-		case 422:
-			return newAppError(400, "QURAN_INVALID_REQUEST", "QURAN_INVALID_REQUEST");
-		case 401:
-			return newAppError(502, "QURAN_PROVIDER_UNAUTHORIZED", "QURAN_PROVIDER_UNAUTHORIZED");
-		case 403:
-			return newAppError(502, "QURAN_PROVIDER_FORBIDDEN", "QURAN_PROVIDER_FORBIDDEN");
-		case 404:
-			return newAppError(404, "QURAN_RESOURCE_NOT_FOUND", "Quran resource not found");
-		case 429:
-			return newAppError(429, "QURAN_PROVIDER_RATE_LIMITED", "QURAN_PROVIDER_RATE_LIMITED");
-		default:
-			return newAppError(503, "QURAN_PROVIDER_UNAVAILABLE", "Quran provider is unavailable");
-	}
-}
-
-async function providerGet(env: Env, endpoint: string, params: Record<string, string>, authRetry = true): Promise<unknown> {
-	if (env.QURAN_PROVIDER !== PROVIDER) {
-		throw newAppError(503, "QURAN_PROVIDER_UNAVAILABLE", `unsupported Quran provider "${env.QURAN_PROVIDER}"`);
-	}
-	const cfg = providerConfig(env);
-	const token = await oauthToken(cfg);
-	const qs = new URLSearchParams(params).toString();
-	const url = `${cfg.apiBaseURL}${endpoint}${qs ? `?${qs}` : ""}`;
-	let res = await fetchWithTimeout(
-		url,
-		{
-			headers: {
-				"x-auth-token": token,
-				"x-client-id": cfg.clientID,
-				accept: "application/json",
-			},
-		},
-		cfg.timeoutSeconds,
-	);
-	if (res.status === 401 && authRetry) {
-		tokenCache = null;
-		return providerGet(env, endpoint, params, false);
-	}
-	if (res.status === 429 || res.status >= 500) {
-		await new Promise((r) => setTimeout(r, 1000));
-		res = await fetchWithTimeout(
-			url,
-			{
-				headers: {
-					"x-auth-token": token,
-					"x-client-id": cfg.clientID,
-					accept: "application/json",
-				},
-			},
-			cfg.timeoutSeconds,
-		);
-	}
-	if (!res.ok) {
-		const body = await res.text().catch(() => "");
-		console.error(`Quran provider ${res.status} for ${url}: ${body.slice(0, 500)}`);
-		throw providerStatusError(res.status);
-	}
-	return res.json();
-}
+const PROVIDER = QURAN_PROVIDER;
 
 // ---- routes --------------------------------------------------------------
 
@@ -206,7 +75,7 @@ function positiveParam(value: string): number | null {
 // GET /api/v1/quran/chapters
 contentRoutes.get("/chapters", async (c) => {
 	try {
-		const data = await providerGet(c.env, "/content/api/v4/chapters", { language: c.req.query("language") || "en" });
+		const data = await quranProviderGet(c.env, "/content/api/v4/chapters", { language: c.req.query("language") || "en" });
 		const chapters = (data as { chapters: unknown[] }).chapters ?? [];
 		return ok(c, chapters.map((ch) => ({ ...(ch as object), provider: PROVIDER })));
 	} catch (e) {
@@ -219,7 +88,7 @@ contentRoutes.get("/chapters/:chapter", async (c) => {
 	const id = positiveParam(c.req.param("chapter"));
 	if (id === null || id > 114) return error(c, 400, "INVALID_CHAPTER", "Invalid chapter");
 	try {
-		const data = await providerGet(c.env, `/content/api/v4/chapters/${id}`, { language: c.req.query("language") || "en" });
+		const data = await quranProviderGet(c.env, `/content/api/v4/chapters/${id}`, { language: c.req.query("language") || "en" });
 		const chapter = (data as { chapter: object }).chapter;
 		return ok(c, { ...chapter, provider: PROVIDER });
 	} catch (e) {
@@ -233,7 +102,7 @@ contentRoutes.get("/chapters/:chapter/verses", async (c) => {
 	if (id === null || id > 114) return error(c, 400, "INVALID_CHAPTER", "Invalid chapter");
 	try {
 		const q = normalizeVerseQuery(parseVerseQuery(c));
-		const data = await providerGet(c.env, `/content/api/v4/verses/by_chapter/${id}`, verseParams(q));
+		const data = await quranProviderGet(c.env, `/content/api/v4/verses/by_chapter/${id}`, verseParams(q));
 		return ok(c, data);
 	} catch (e) {
 		return handleError(c, e);
@@ -246,7 +115,7 @@ contentRoutes.get("/verses/:verseKey", async (c) => {
 	if (!/^[1-9][0-9]*:[1-9][0-9]*$/.test(key)) return error(c, 400, "INVALID_VERSE_KEY", "Invalid verse key");
 	try {
 		const q = normalizeVerseQuery(parseVerseQuery(c));
-		const data = await providerGet(c.env, `/content/api/v4/verses/by_key/${encodeURIComponent(key)}`, verseParams(q));
+		const data = await quranProviderGet(c.env, `/content/api/v4/verses/by_key/${encodeURIComponent(key)}`, verseParams(q));
 		return ok(c, (data as { verse: object }).verse);
 	} catch (e) {
 		return handleError(c, e);
@@ -261,7 +130,7 @@ contentRoutes.get("/juz/:juz", async (c) => {
 	try {
 		const params: Record<string, string> = {};
 		if (Number.isFinite(mushaf) && mushaf > 0) params.mushaf = String(mushaf);
-		const data = await providerGet(c.env, `/content/api/v4/juzs/${id}`, params);
+		const data = await quranProviderGet(c.env, `/content/api/v4/juzs/${id}`, params);
 		return ok(c, { ...((data as { juz: object }).juz ?? {}), provider: PROVIDER });
 	} catch (e) {
 		return handleError(c, e);
@@ -274,7 +143,7 @@ contentRoutes.get("/pages/:page", async (c) => {
 	if (id === null || id > 1000) return error(c, 400, "INVALID_PAGE", "Invalid page");
 	try {
 		const q = normalizeVerseQuery(parseVerseQuery(c));
-		const data = await providerGet(c.env, `/content/api/v4/verses/by_page/${id}`, verseParams(q));
+		const data = await quranProviderGet(c.env, `/content/api/v4/verses/by_page/${id}`, verseParams(q));
 		return ok(c, data);
 	} catch (e) {
 		return handleError(c, e);
@@ -300,7 +169,7 @@ contentRoutes.get("/search", async (c) => {
 	const translationIds = c.req.query("translation_ids") ?? "";
 	if (translationIds) params.translation_ids = translationIds;
 	try {
-		const data = (await providerGet(c.env, "/api/v1/search", params)) as { result?: object; pagination?: object };
+		const data = (await quranProviderGet(c.env, "/api/v1/search", params)) as { result?: object; pagination?: object };
 		return ok(c, { ...(data.result ?? {}), pagination: data.pagination ?? (data.result as { pagination?: object } | undefined)?.pagination });
 	} catch (e) {
 		return handleError(c, e);
@@ -310,12 +179,18 @@ contentRoutes.get("/search", async (c) => {
 // GET /api/v1/quran/resources/:resource
 contentRoutes.get("/resources/:resource", async (c) => {
 	const resourceType = c.req.param("resource").toLowerCase();
-	if (!["translations", "tafsirs", "recitations"].includes(resourceType)) {
+	if (!["translations", "tafsirs", "recitations", "chapter_reciters"].includes(resourceType)) {
 		return error(c, 400, "VALIDATION_ERROR", "INVALID_RESOURCE_TYPE");
 	}
+	const params: Record<string, string> = {};
+	const language = (c.req.query("language") ?? "").trim();
+	if (language) params.language = language;
 	try {
-		const data = await providerGet(c.env, `/content/api/v4/resources/${encodeURIComponent(resourceType)}`, {});
-		const resources = (data as { resources: object[] }).resources ?? [];
+		const data = (await quranProviderGet(c.env, `/content/api/v4/resources/${encodeURIComponent(resourceType)}`, params)) as Record<string, unknown>;
+		// Quran Foundation resource collections use different list keys per type:
+		// recitations, reciters (chapter reciters), translations, tafsirs.
+		const listKey = resourceType === "chapter_reciters" ? "reciters" : resourceType;
+		const resources = (data[listKey] ?? data.resources ?? []) as object[];
 		return ok(c, resources.map((r) => ({ ...r, resource_type: resourceType, provider: PROVIDER })));
 	} catch (e) {
 		return handleError(c, e);

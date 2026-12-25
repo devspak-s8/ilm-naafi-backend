@@ -164,9 +164,10 @@ The backend exposes a provider-neutral Quran contract under `/api/v1/quran`. It 
 | GET | `/api/v1/quran/search?q=` | Search Quran content through the documented search API |
 | GET | `/api/v1/quran/resources/translations` | List translation resources |
 | GET | `/api/v1/quran/resources/tafsirs` | List tafsir resources |
-| GET | `/api/v1/quran/resources/recitations` | List recitation resources |
+| GET | `/api/v1/quran/resources/recitations` | List ayah-by-ayah recitation resources |
+| GET | `/api/v1/quran/resources/chapter_reciters` | List full-chapter reciters |
 
-Quran text is returned from the provider without LLM generation or rewriting. Responses retain provider identifiers and provenance fields. Related Hadith references, audio endpoints, local content synchronization, and user Quran preferences are planned follow-up slices.
+Quran text is returned from the provider without LLM generation or rewriting. Responses retain provider identifiers and provenance fields. Audio is served through Ilm Nafi's public `/quran/reciters` and `/quran/audio/*` routes (see `worker/README.md`), so Flutter never calls Quran Foundation directly.
 
 The provider uses OAuth2 client credentials on the backend, caches access tokens until shortly before expiry, retries a safe GET once for a 401 token refresh, and applies bounded retry behavior for 429/5xx responses. The frontend must call Ilm Nafi rather than Quran Foundation directly.
 

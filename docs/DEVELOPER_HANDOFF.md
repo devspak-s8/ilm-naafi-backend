@@ -212,7 +212,7 @@ Known settings keys:
 
 ### 6.3 Quran (local D1) — `/quran`
 
-> **Updated 24 Dec 2026:** `quran_surahs` (114) and `quran_ayahs` (6,236) are now seeded from the imported QuranEnc Uthmanic Hafs text (`seed/local_quran_from_quranenc.sql`) with Quran Foundation chapter metadata, juz numbers and sajdah markers. `quran_reciters` and `quran_audio` remain empty; the app should continue using Quran Foundation + QuranEnc for translations, tafsir and recitation audio. The `PUT /quran/progress` FK bug is also fixed (stores the global ayah row id).
+> **Updated 25 Dec 2026:** `quran_surahs` (114) and `quran_ayahs` (6,236) are seeded from the imported QuranEnc Uthmanic Hafs text (`seed/local_quran_from_quranenc.sql`) with Quran Foundation chapter metadata, juz numbers and sajdah markers. `quran_reciters` and `quran_audio` remain empty (0) because the `/quran/reciters` and `/quran/audio/*` routes now proxy Quran Foundation when the local tables are empty. The `PUT /quran/progress` FK bug is fixed (stores the global ayah row id).
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
@@ -222,14 +222,18 @@ Known settings keys:
 | GET | `/quran/ayahs/:id` | P | Single ayah by DB id |
 | GET | `/quran/juz/:id` | P | 1–30 |
 | GET | `/quran/search?q=&limit=` | P | `LIKE` search on ayah text |
-| GET | `/quran/reciters`, `/quran/reciters/:id` | P | Reciters |
-| GET | `/quran/audio/surah/:surahID?reciter=`, `/quran/audio/ayah/:ayahID?reciter=` | P | Audio rows |
+| GET | `/quran/reciters`, `/quran/reciters/:id` | P | Ayah reciters; local rows first, else Quran Foundation |
+| GET | `/quran/audio/surah/:surahID?reciter=`, `/quran/audio/ayah/:ayahID?reciter=` | P | Audio rows with absolute URLs; local first, else provider |
+| GET | `/quran/audio/chapter-reciters` | P | Full-surah chapter reciters |
+| GET | `/quran/audio/chapter/:surahID?reciter=&segments=1` | P | Single full-surah audio file; optional verse timestamps |
 | GET | `/quran/bookmarks` | A | Bookmarks |
 | POST | `/quran/bookmarks` | A | `{ayah_id}` |
 | DELETE | `/quran/bookmarks/:ayahID` | A | |
 | GET | `/quran/progress` | A | Reading position |
 | PUT | `/quran/progress` | A | `{surah_id, ayah_id, page_number?}` |
 | GET | `/quran/continue` | A | Same as progress |
+
+**Quran audio contract (Flutter):** `/quran/reciters` returns 12 ayah-by-ayah reciters (`id`, `name`, `style`, `audio_type:"ayah"`, `provider:"quran_foundation"`). Use those IDs with `/quran/audio/ayah/:ayahID` or `/quran/audio/surah/:surahID`. Full-surah qaris are separate: `/quran/audio/chapter-reciters` returns 21 reciters whose IDs must **not** be mixed with ayah recitation IDs; call `/quran/audio/chapter/:surahID?reciter=<chapter id>` (add `segments=1` for verse timestamps). All responses resolve relative/protocol-relative paths to absolute `https://` audio URLs. The app should stream those URLs and never call Quran Foundation directly.
 
 ### 6.4 Quran Foundation content — `/api/v1/quran`
 
@@ -244,7 +248,7 @@ Proxied from the Quran Foundation API through the Worker. The app must call Ilm 
 | GET | `/api/v1/quran/juz/:juz` | 1–30, optional `mushaf_id` |
 | GET | `/api/v1/quran/pages/:page` | Madani page 1–604 |
 | GET | `/api/v1/quran/search` | `?q=&page=&size=&translation_ids=`; size ≤ 50 |
-| GET | `/api/v1/quran/resources/:resource` | `translations`, `tafsirs`, `recitations` |
+| GET | `/api/v1/quran/resources/:resource` | `translations`, `tafsirs`, `recitations` (12), `chapter_reciters` (21) |
 
 Search requires the `search` scope on the Quran Foundation credentials. The Worker requests `content search`, falling back to `content`; if the scope is not approved, search returns a provider error. **Known pending item.**
 
@@ -434,7 +438,7 @@ Migrations `0001`–`0011` are applied to production.
 | `adhkar` | 267 |
 | `adhkar_sources` | 227 |
 | `quran_surahs` / `quran_ayahs` | **114 / 6,236** |
-| `quran_reciters` / `quran_audio` | 0 / 0 (provider-based audio; use Quran Foundation) |
+| `quran_reciters` / `quran_audio` | 0 / 0 local rows; `/quran/reciters` and `/quran/audio/*` proxy Quran Foundation (12 ayah reciters, 21 chapter reciters) |
 | `duas` | **67** (all with source reference) |
 | `scholarships` | **50** (curated, verified 24 Dec 2026) |
 | `users` | 3 |
@@ -673,9 +677,10 @@ The Flutter app already exists but its repository is **not** in this workspace. 
 
 **Quran**
 - Surah list, reader (Arabic + translation/tafsir selector), ayah audio.
+- Audio: call `/quran/reciters` for the qari list, `/quran/audio/ayah/:id?reciter=` for a single ayah or `/quran/audio/surah/:id?reciter=` for the whole surah; stream the absolute `audio_url`. Full-surah qaris use `/quran/audio/chapter-reciters` + `/quran/audio/chapter/:id?reciter=` (separate IDs; optional `segments=1` timestamps). Backend routes are live.
 - Bookmarks, last-read "continue", search.
 - Source picker grouped by language and kind; attribution visible with the text.
-- Acceptance: long surahs render without truncation; RTL Arabic correct; attribution displayed for QuranEnc works.
+- Acceptance: long surahs render without truncation; RTL Arabic correct; attribution displayed for QuranEnc works; audio plays from the returned URLs and stops/switches qari cleanly.
 
 **Hadith**
 - Collections → books → hadith list → detail (Arabic + English + grades + reference).
@@ -766,7 +771,7 @@ Required order of work:
 | Quran Foundation search | Pending approval of the `search` scope. |
 | Dua content | **Fixed 24 Dec 2026:** 67 sourced duas across 9 categories live. |
 | Scholarship directory | 50 curated funding opportunities live from official provider pages. Deadlines and links must be re-verified at least monthly; records with annual/variable windows intentionally have no invented `deadline_date`. |
-| Local Quran/audio tables | `quran_surahs` (114) and `quran_ayahs` (6,236) **seeded 24 Dec 2026** from QuranEnc Hafs. `quran_reciters`/`quran_audio` remain provider-based (0 local); use Quran Foundation/QuranEnc for translations, tafsir and audio. |
+| Local Quran/audio tables | `quran_surahs` (114) and `quran_ayahs` (6,236) **seeded 24 Dec 2026** from QuranEnc Hafs. `quran_reciters`/`quran_audio` remain 0 locally; the public `/quran` audio routes now proxy Quran Foundation with absolute audio URLs, while D1 remains the optional local cache. Flutter still needs its audio player UI wired/tested against these endpoints. |
 | Adhkar completion date | **Fixed 24 Dec 2026:** completion/today/history use user timezone from settings, matching reminders. |
 | Email links | **Fixed 24 Dec 2026:** GET `/auth/verify-email` and GET `/auth/reset-password` now serve browser pages; reset form posts to the API. JSON POST endpoints unchanged for the app. |
 | Passkeys on mobile | Current origin is the web origin; native passkeys need platform association and origin review. |

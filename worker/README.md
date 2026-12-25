@@ -112,9 +112,11 @@ Same as the Go backend, plus the dua module which was never wired in Go:
 - `/user/*` - me, profile, delete-account, sessions
 - `/quran/*` - surahs, ayahs, juz, search, reciters, audio, bookmarks,
   progress, continue. `quran_surahs` and `quran_ayahs` are seeded from the
-  imported QuranEnc Hafs text (see Seeding content data).
-- `/api/v1/quran/*` — Quran Foundation content (chapters, verses, juz,
-  pages, search, resources)
+  imported QuranEnc Hafs text (see Seeding content data). Reciters and audio
+  are provider-backed from Quran Foundation when the local `quran_reciters` /
+  `quran_audio` cache is empty.
+- `/api/v1/quran/*` - Quran Foundation content (chapters, verses, juz,
+  pages, search, resources including translations/tafsirs/recitations/chapter_reciters)
 - `/adhkar/*` — categories, adhkar, completions, progress, reminders
 - `/dua/*` — categories, duas (newly wired)
 - `/notifications` - user notifications (list, mark read, read-all),
@@ -467,8 +469,79 @@ npx wrangler d1 execute ilm-naafi-db --remote --file=./seed/local_quran_from_qur
 
 That fills `quran_surahs` (114) and `quran_ayahs` (6,236, with juz numbers
 and sajdah markers) from `quranenc_arabic_text`, together with Quran
-Foundation chapter metadata. Quran translations/tafsir and audio should still
-be read from the QuranEnc/Quran Foundation endpoints, not from a local copy.
+Foundation chapter metadata. QuranEnc translations/tafsir are served from D1
+(`/quran/translations*`); recitation audio is served by the public `/quran`
+audio routes below, which fill from Quran Foundation when the local
+`quran_reciters` / `quran_audio` tables are empty.
+
+## Quran recitation audio (Flutter-ready)
+
+The Worker proxies Quran Foundation audio metadata with its server-side
+credentials and always returns **absolute https audio URLs**; Flutter should
+never call Quran Foundation directly. No reciter/audio seed is required. The
+existing app-wired routes now work:
+
+```
+GET /quran/reciters?language=en
+GET /quran/reciters/:id?language=en
+GET /quran/audio/surah/:surahID?reciter=<ayah recitation id>
+GET /quran/audio/ayah/:ayahID?reciter=<ayah recitation id>
+```
+
+- `/quran/reciters` lists ayah-by-ayah recitations (currently 12, including
+  styles such as Murattal/Mujawwad/Muallim). Each item keeps the old local
+  fields (`id`, `name`, `identifier`, `description`, `audio_base_url`,
+  `is_active`) and adds `style`, `reciter_name`, `audio_type: "ayah"`,
+  `provider: "quran_foundation"`.
+- `/quran/audio/surah/:surahID?reciter=` returns one row per ayah in the
+  existing `quran_audio` shape (`ayah_id`, `reciter_id`, `surah_id`,
+  `audio_url`, `duration_ms`, `start_ms`, `end_ms`, `format`) plus
+  `ayah_number`, `verse_key`, `provider`. Example for Al-Fatihah with reciter
+  `7` returns 7 rows; Al-Baqarah returns 286 rows.
+- `/quran/audio/ayah/:ayahID?reciter=` resolves the local DB ayah to its
+  surah:ayah verse key and returns one audio row.
+- If the local `quran_reciters` / `quran_audio` tables are populated later,
+  those rows are returned first; otherwise the Worker calls Quran Foundation.
+
+Full-surah (single MP3) qaris are separate because Quran Foundation's chapter
+reciter IDs are **not interchangeable** with ayah-by-ayah recitation IDs:
+
+```
+GET /quran/audio/chapter-reciters?language=en
+GET /quran/audio/chapter/:surahID?reciter=<chapter reciter id>&segments=1
+```
+
+- `/quran/audio/chapter-reciters` lists 21 full-chapter reciters with
+  `id`, `name`, `style`, `qirat`, `beta`, `audio_type: "chapter"`.
+- `/quran/audio/chapter/:surahID?reciter=` returns `{audio_url, duration_ms,
+  file_size, format, timestamps, reciter_id, surah_id, surah_number}`.
+  Pass `segments=1` to include verse-level `timestamps` for highlighting.
+  Without `reciter`, the route returns `400 INVALID_RECITER_ID`.
+
+Raw provider resource lists are also corrected under
+`/api/v1/quran/resources/:resource` for `translations`, `tafsirs`,
+`recitations`, and `chapter_reciters` (previously the list key mismatch
+returned empty arrays).
+
+Flutter wiring checklist:
+
+1. Reciter picker: `GET /quran/reciters`.
+2. Play an ayah: `GET /quran/audio/ayah/<local ayah id>?reciter=<id>` and play
+   `data.audio_url` with the platform audio player; show `duration_ms`.
+3. Play a whole surah ayah-by-ayah: `GET /quran/audio/surah/<surah id>?reciter=<id>`
+   and play the returned rows in order (use row `audio_url`; keep existing
+   local progress/bookmark IDs).
+4. Optional full-surah single-file player: pick from
+   `/quran/audio/chapter-reciters`, then
+   `/quran/audio/chapter/<surah id>?reciter=<chapter id>&segments=1`; use
+   `timestamps[].timestamp_from/timestamp_to` for verse highlighting.
+5. Do not store audio files in D1 or the repo; stream from the returned CDN
+   URLs. Attribution/provenance is included in `provider`.
+
+The `/quran/audio` routes are public (no auth required), matching the existing
+Quran read routes. Tests: `node scripts/check_quran_audio_local.mjs` mocks
+OAuth/Quran Foundation and verifies URL resolution, shapes and validation.
+
 
 To rebuild the seed SQL after changing the source datasets:
 
