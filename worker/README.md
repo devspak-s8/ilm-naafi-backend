@@ -136,6 +136,7 @@ Same as the Go backend, plus the dua module which was never wired in Go:
 - `/prayer/*` — prayer times, Ramadan suhoor/iftar, alert settings (see below)
 - `/quran/khatm` - Quran completion plans and progress
 - `/scholarships` - curated student funding opportunities (list, filters, detail)
+- `/murajaah/check` - private Ghost Muraja'ah prototype (surah/ayah range + audio)
 - `/health`, `/ready`
 
 ## Hadith cache (Sunnah.com)
@@ -611,6 +612,51 @@ To rebuild the seed SQL after changing the source datasets:
 ```bash
 python build_seed.py   # (script kept with the datasets; see repo history)
 ```
+
+## Ghost Muraja'ah prototype (private)
+
+`POST /murajaah/check` is the internal prototype for Ustaz Abdurahman's
+review. It is not a public learner feature and not a tajweed grader.
+
+- **Auth:** normal user Bearer token, or `X-Murajaah-Token` equal to the
+  Worker secret `MURAJAAH_INTERNAL_TOKEN` when configured. Without either,
+  the route returns 401. Rate limit is 20 requests/min per IP.
+- **Input:** `multipart/form-data` with `audio` file + `surah` (1-114), optional
+  `ayah_from`, `ayah_to`; or JSON `{audio_base64, surah, ayah_from?, ayah_to?}`.
+  Omit both ayah fields to check the full surah; send only `ayah_from` to
+  check that single ayah. Max 286 ayahs (a full surah); audio defaults to
+  10 MB (`MURAJAAH_MAX_AUDIO_BYTES`, hard cap 25 MB). Accepted containers:
+  MP3/MPEG, WAV, M4A/MP4, OGG, WebM, FLAC, AAC/ADTS.
+- **Reference:** local `quran_ayahs` (Hafs, King Fahd Complex, via
+  QuranEnc.com), with fallback to `quranenc_arabic_text`. All 114 surahs /
+  6,236 ayahs are reachable by choosing any valid surah/ayah range.
+- **Pipeline:** Workers AI Whisper (`MURAJAAH_ASR_MODEL`, default
+  `@cf/openai/whisper-large-v3-turbo`; Arabic, VAD, expected passage as
+  `initial_prompt`) -> Arabic normalization (diacritics, alef/hamza,
+  taa-marbuta, dagger alif) -> conservative weak-letter variant matching +
+  banded word alignment -> candidate `possible_word_difference`,
+  `missing_word`, `extra_word`, `skipped_ayah`, `possible_hesitation`.
+- **Result:** `prototype: true`, `status` = `no_obvious_issue` |
+  `possible_issue` | `unclear`, `issues[]` with confidence,
+  `needs_teacher_review`, `metrics`, `passage`, `transcript`, `asr`, `message`,
+  and `reference_attribution`. Low-alignment audio and empty transcripts return
+  `unclear` rather than invented errors. English wording is provisional
+  pending Ustaz review.
+- **Safety/privacy:** audio and transcript are held in memory only, not stored
+  in D1 or KV. The transcript is checked through the existing moderation
+  pipeline as `ai_output` before return (422 `CONTENT_BLOCKED`; moderation
+  failure is 503 `MODERATION_UNAVAILABLE`, fail closed). Missing/failed ASR
+  is 503 `MURAJAAH_UNAVAILABLE`.
+- **Config** (`wrangler.toml`): `MURAJAAH_ASR_MODEL`,
+  `MURAJAAH_MAX_AUDIO_BYTES`, `MURAJAAH_MAX_AYAHS`,
+  `MURAJAAH_ASR_TIMEOUT_MS`. Optional secret:
+  `npx wrangler secret put MURAJAAH_INTERNAL_TOKEN`.
+- **Local check:** `node scripts/check_murajaah_local.mjs` (mocked AI +
+  node:sqlite). Live smoke needs the internal token and a real recitation
+  clip; never commit recordings.
+
+This implements the MVP starting plan in `docs/ghost-murajaah/`. Training and
+Flutter UI wait for Ustaz Abdurahman's review of the prototype and wording.
 
 ## Differences from the Go version
 

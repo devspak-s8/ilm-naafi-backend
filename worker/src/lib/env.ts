@@ -32,6 +32,12 @@ export interface Env {
 	VAPID_PUBLIC_KEY: string;
 	VAPID_PRIVATE_JWK: string;
 	SUNNAH_API_KEY?: string;
+	/** Optional private token for the Ghost Muraja'ah prototype (X-Murajaah-Token). */
+	MURAJAAH_INTERNAL_TOKEN?: string;
+	MURAJAAH_ASR_MODEL?: string;
+	MURAJAAH_MAX_AUDIO_BYTES?: string;
+	MURAJAAH_MAX_AYAHS?: string;
+	MURAJAAH_ASR_TIMEOUT_MS?: string;
 	/** Native push (Firebase Cloud Messaging HTTP v1). */
 	FCM_SERVICE_ACCOUNT_JSON?: string;
 	FCM_PROJECT_ID?: string;

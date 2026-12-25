@@ -25,15 +25,15 @@ The learner is still revising with a teacher. The tool is meant to help between 
 - It will **not** grade detailed tajweed rules unless Ustaz defines which checks are appropriate and how they should be described.
 - When it is unsure, the intended behaviour is to say so and refer the learner to a teacher.
 
-## 3. Proposed scope for the first review
+## 3. Current prototype scope (open to Ustaz's correction)
 
-*These points are proposals for Ustaz to confirm or change.*
+*Confirmed by the project owner for the first prototype; Ustaz can confirm or change any point.*
 
-- **Riwayah:** Hafs 'an Asim, unless Ustaz advises another for our audience.
-- **Reference text:** Uthmani mushaf text with verse boundaries.
-- **First learner group:** beginners or intermediate learners revising short surahs / Juz 'Amma.
-- **Practice mode:** recitation from memory, one ayah or a short passage at a time.
-- **Feedback language:** to be confirmed (English, Arabic, French, Yoruba, or Hausa).
+- **Riwayah:** Hafs 'an Asim.
+- **Reference text:** Uthmani mushaf text with verse boundaries; the prototype uses all 114 surahs / 6,236 ayahs from the local Hafs reference, selectable by surah and ayah range (including a full surah).
+- **First learner group:** anyone revising Qur'an by memory; the first review recordings can begin with short surahs / Juz 'Amma if convenient, while the prototype accepts any valid surah/ayah range.
+- **Practice mode:** recitation from memory, one ayah, a short passage, or a longer range up to a full surah.
+- **Feedback language:** English prototype wording for now; exact wording is pending Ustaz's review. Arabic, French, Yoruba, and Hausa feedback can follow later.
 
 ## 4. How the first prototype works
 
@@ -50,6 +50,8 @@ The learner is still revising with a teacher. The tool is meant to help between 
    - **Uncertain / background noise — refer to teacher**
 
 This is a prototype. It is not a trained tajweed model. The purpose of showing it first is to learn from Ustaz what the system should and should not be allowed to conclude.
+
+**Current status:** A private prototype endpoint now exists (`POST /murajaah/check`) and has been smoke-tested on Al-Fatihah. It is not public, and no training or Flutter learner UI has started. The project owner will arrange sample recordings and share the prototype output with Ustaz for review.
 
 ## 5. What we would value from Ustaz
 

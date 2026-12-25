@@ -8,15 +8,18 @@
 
 Do **not** start by training a specialised model. Start with a narrow, reviewable prototype.
 
-### Step 1 — Lock the demo scope
+### Step 1 - Confirmed prototype scope (open to Ustaz's correction)
 
-Default proposal, to be confirmed with Ustaz:
+Confirmed by the project owner:
 
 - riwayah: Hafs 'an Asim
 - text: Uthmani Qur'an text with ayah boundaries
-- passages: short surahs / Juz 'Amma first
-- mode: one ayah or a short passage at a time, recited from memory
+- coverage: all 114 surahs / 6,236 ayahs available; any valid surah/ayah range can be checked (up to a full surah)
+- mode: recitation from memory, one ayah or a longer passage at a time
 - output: candidate issues with confidence, not definitive religious judgements
+- feedback language: English prototype wording for now, pending Ustaz review
+
+**Current status (25 Dec 2026):** Step 3's private prototype endpoint `POST /murajaah/check` is live and smoke-tested on Al-Fatihah; audio is not stored. Steps 2 and 4-5 remain: collect consented recordings and prepare the Ustaz review pack. No training or Flutter UI has started.
 
 ### Step 2 — Prepare 8–12 consented test recordings
 
@@ -92,21 +95,26 @@ The backend already has:
 - Cloudflare Worker + D1 + AI binding infrastructure;
 - moderation and safety patterns that should be reused for any user-generated audio/text.
 
-The first prototype should be added as a **separate, private/internal flow**, not a public production feature yet. Proposed API shape (not final):
+The first prototype is a **separate, private/internal flow**, not a public production feature yet. Implemented shape:
 
 ```text
 POST /murajaah/check
-  input: audio file + surah id + ayah range
-  output: transcript, alignment, candidate issues, confidence, needs_teacher_review
+  input: audio file (or base64) + surah + optional ayah range
+  output: transcript, passage, candidate issues, confidence, needs_teacher_review
 ```
 
-For the first pass:
+Current implementation choices:
 
-- use an existing speech-recognition model through the Worker AI binding;
-- use the local Qur'an text as the expected reference;
-- do not store audio longer than needed for the review;
-- require consent and keep review records private;
-- do not expose any learner audio or transcript publicly.
+- Workers AI Whisper (`@cf/openai/whisper-large-v3-turbo`) with Arabic, VAD, and the expected passage as initial prompt;
+- local `quran_ayahs` reference (all 114 surahs / 6,236 ayahs), with `quranenc_arabic_text` fallback;
+- Arabic normalization plus conservative weak-letter matching and banded word alignment, returning candidate issues only;
+- audio and transcript are held in memory only and not stored;
+- access requires a logged-in Bearer token or an internal Worker token; 20 requests/min per IP;
+- transcript is checked as `ai_output` through the existing moderation pipeline before return;
+- unclear/empty audio returns `status: "unclear"`, not invented errors;
+- results carry `prototype: true` and `reference_attribution` for the Hafs text.
+
+No learner audio or transcript is exposed publicly. Review recordings still need explicit consent and private handling.
 
 ---
 
@@ -130,15 +138,14 @@ Suggested measures for the internal test set:
 
 ---
 
-## 4. Decisions needed before building further
+## 4. Decisions still needed from Ustaz before building further
 
-1. Which riwayah and tajweed level should v1 target?
-2. Which learners and surahs should be in the first version?
+1. Are Hafs 'an Asim, the Uthmani text, and the broad all-Quran coverage suitable for v1? (Owner has confirmed these for the prototype.)
+2. What error categories and tajweed limits should the review cover, and which mistakes must always be referred to a teacher?
 3. Should the AI interrupt during recitation, or wait until the ayah/passage ends?
-4. What language should prompts be in?
-5. Which mistakes must always be referred to a teacher?
-6. How will recordings be stored, how long, and who can access them?
-7. What role, credit, and arrangement will Ustaz have?
+4. Is the English prototype wording acceptable, and which languages should follow next?
+5. How will recordings be stored, how long, and who can access them?
+6. What role, credit, and arrangement will Ustaz have?
 
 ---
 

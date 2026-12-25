@@ -409,6 +409,42 @@ Curated student funding opportunities from official provider pages, stored in D1
 `level`: `bachelor`, `master`, `phd`, `postdoc`. `status`: `open`, `upcoming`, `rolling`, `closed`.
 Records with no single fixed deadline keep `deadline_date` NULL and use `deadline_text`; do not invent a date. Refresh from official pages at least monthly.
 
+### 6.15 Ghost Muraja'ah prototype (private)
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| POST | `/murajaah/check` | A or internal token | `multipart/form-data` (`audio`, `surah`, optional `ayah_from`, `ayah_to`) or JSON `{audio_base64, surah, ayah_from?, ayah_to?}` |
+
+- Private prototype for Ustaz Abdurahman's review; not a public learner feature,
+  not a tajweed grade, and not training data collection. Flutter UI waits for
+  his review.
+- Auth: normal `Authorization: Bearer` access token, or `X-Murajaah-Token`
+  matching the optional Worker secret `MURAJAAH_INTERNAL_TOKEN`.
+- Scope: any valid surah 1-114 / ayah range, up to 286 ayahs per request (a
+  full surah; default is the full surah, or a single ayah if only `ayah_from`
+  is sent). Reference comes from local `quran_ayahs` (Hafs, King Fahd Complex,
+  via QuranEnc.com) with `quranenc_arabic_text` fallback.
+- Pipeline: Workers AI Whisper (`@cf/openai/whisper-large-v3-turbo` by
+  default; Arabic, VAD, expected passage as `initial_prompt`) -> Arabic
+  normalization -> conservative orthographic matching + banded alignment ->
+  transcript and candidate issues (`possible_word_difference`, `missing_word`,
+  `extra_word`, `skipped_ayah`, `possible_hesitation`) with confidence.
+- Status: `no_obvious_issue`, `possible_issue`, or `unclear`; low alignment or
+  empty transcript returns `unclear` with no noisy issue list. Result includes
+  `needs_teacher_review`, provisional English `message`, `passage`,
+  `transcript`, `asr`, `metrics`, and `reference_attribution`.
+- Safety/privacy: audio and transcript are never written to D1/KV; audio is
+  capped at 10 MB by default (hard 25 MB), accepted formats only; transcript is
+  moderated as `ai_output` before return: blocked = 422 `CONTENT_BLOCKED`,
+  moderation failure = 503 `MODERATION_UNAVAILABLE` (fail closed); ASR
+  unavailable/timeout = 503 `MURAJAAH_UNAVAILABLE`.
+- Rate limit: 20 requests/min per IP. Config vars:
+  `MURAJAAH_ASR_MODEL`, `MURAJAAH_MAX_AUDIO_BYTES`, `MURAJAAH_MAX_AYAHS`,
+  `MURAJAAH_ASR_TIMEOUT_MS`. Optional secret: `MURAJAAH_INTERNAL_TOKEN`.
+- Local tests: `node scripts/check_murajaah_local.mjs` (mocked AI + sqlite).
+  Live smoke requires the internal token and a real audio clip; recordings must
+  have consent and stay private.
+
 ---
 
 ## 7. Database model and real content counts
@@ -567,7 +603,7 @@ Implemented in `worker/src/lib/moderation.ts`, exposed at `POST /moderation/chec
 
 ## 12. AI companion
 
-The `ai/` folder contains the training and serving scaffold, **not a live backend route**.
+The `ai/` folder contains the training and serving scaffold, **not a live backend route**. A separate private prototype for Qur'an recitation review exists at `POST /murajaah/check` (section 6.15); it uses Workers AI Whisper + alignment and waits for Ustaz Abdurahman's review before any training or Flutter UI.
 
 - Base model: Qwen2.5-7B-Instruct; QLoRA fine-tuning with Unsloth on Modal; adapter pushed to Hugging Face; served with vLLM (OpenAI-compatible).
 - Dataset schema and validator; only `approved` examples are trained on; `--allow-draft` only for dry runs.
@@ -589,6 +625,7 @@ $env:NODE_OPTIONS="--dns-result-order=ipv4first"
 npm run typecheck
 node scripts/check_moderation_unit.mjs   # 36 mocked moderation checks, no network
 node scripts/check_push_unit.mjs         # 18 mocked FCM push checks, no network
+node scripts/check_murajaah_local.mjs    # 26 mocked Ghost Muraja'ah checks, no network
 node scripts/check_fixes_local.mjs       # 30 local integration checks (Node 22.5+; email links, devices, adhkar timezone)
 node scripts/check_content.mjs           # 71 live content checks against the API
 node scripts/check_hadith_api.mjs        # hadith integrity checks
@@ -599,7 +636,7 @@ node scripts/check_ramadan.mjs           # 19 end-to-end checks incl. khatm + au
 Notes:
 - `check_content.mjs`, `check_hadith_api.mjs`, `check_prayer.mjs` and `check_ramadan.mjs` hit the **live production API**. Run them deliberately, not in a tight loop.
 - `check_ramadan.mjs` creates and cleans up a test account.
-- Last recorded results (24 Dec 2026): content 71/71, prayer 144/144, Ramadan 19/19, moderation unit 36/36, push unit 18/18, local fixes integration 30/30.
+- Last recorded results (25 Dec 2026): content 71/71, prayer 144/144, Ramadan 19/19, moderation unit 36/36, push unit 18/18, Muraja'ah local 26/26, local fixes integration 29/30 (one timezone test needs local date != UTC date; not a regression). Live Muraja'ah smoke on Al-Fatihah returned 200 in ~5 s; correct recitation produced two ASR candidate word differences (نستعين heard as نستعيم; final word truncated), which are expected Whisper limitations for Ustaz to review.
 - Importer/refresh scripts are in `worker/scripts/` (`import_quranenc.py`, `import_hadeethenc.py`, `import_hadith.py`, `apply_sql.mjs`, `fix_duplicate_hadith_ids.py`).
 
 ---
@@ -625,6 +662,7 @@ npx wrangler secret put QURAN_FOUNDATION_CLIENT_ID
 npx wrangler secret put QURAN_FOUNDATION_CLIENT_SECRET
 npx wrangler secret put VAPID_PRIVATE_JWK
 npx wrangler secret put FCM_SERVICE_ACCOUNT_JSON   # native push (after Firebase project exists)
+npx wrangler secret put MURAJAAH_INTERNAL_TOKEN    # optional: private Ghost Muraja'ah prototype token
 npm run deploy
 ```
 

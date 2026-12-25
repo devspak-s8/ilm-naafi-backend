@@ -21,6 +21,7 @@ import { healthRoutes } from "./routes/health";
 import { notificationRoutes } from "./routes/notifications";
 import { passkeyRoutes } from "./routes/passkeys";
 import { settingsRoutes } from "./routes/settings";
+import { murajaahRoutes } from "./routes/murajaah";
 
 const app = new Hono<AppEnv>();
 
@@ -92,6 +93,7 @@ app.route("/dua", duaRoutes);
 app.route("/hadith", hadithRoutes);
 app.route("/hadeeth-enc", hadeethEncRoutes);
 app.route("/prayer", prayerRoutes);
+app.route("/murajaah", murajaahRoutes);
 app.route("/quran/khatm", khatmRoutes);
 
 app.notFound((c) => error(c, 404, "NOT_FOUND", "Not found"));
