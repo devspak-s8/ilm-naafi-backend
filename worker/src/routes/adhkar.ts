@@ -95,6 +95,130 @@ adhkarRoutes.get("/categories/:id/adhkar", async (c) => {
 	return ok(c, res.results);
 });
 
+// ---- new grouped browsing layer --------------------------------------
+// The original 132 source categories stay available at /adhkar/categories.
+// These routes add ~18 top-level topics so the app can show a short list and
+// then the relevant source categories/adhkar inside the selected topic.
+
+const GROUP_COLS = "id, slug, name, arabic_name, description, icon, sort_order, is_active";
+
+async function getGroup(env: Env, param: string): Promise<Record<string, unknown> | null> {
+	return env.DB.prepare(
+		`SELECT ${GROUP_COLS} FROM adhkar_groups
+		 WHERE is_active = 1 AND (slug = ? OR CAST(id AS TEXT) = ?) LIMIT 1`,
+	)
+		.bind(param, param)
+		.first() as Promise<Record<string, unknown> | null>;
+}
+
+// GET /adhkar/groups
+adhkarRoutes.get("/groups", async (c) => {
+	const res = await c.env.DB.prepare(
+		`SELECT g.id, g.slug, g.name, g.arabic_name, g.description, g.icon, g.sort_order,
+		        COUNT(DISTINCT c.id) AS category_count,
+		        COUNT(a.id) AS adhkar_count
+		 FROM adhkar_groups g
+		 LEFT JOIN adhkar_group_categories gc ON gc.group_id = g.id
+		 LEFT JOIN dhikr_categories c ON c.id = gc.category_id AND c.is_active = 1
+		 LEFT JOIN adhkar a ON a.category_id = c.id AND a.is_active = 1
+		 WHERE g.is_active = 1
+		 GROUP BY g.id
+		 HAVING COUNT(a.id) > 0
+		 ORDER BY g.sort_order ASC, g.id ASC`,
+	).all();
+	return ok(c, res.results);
+});
+
+// GET /adhkar/groups/:slug
+adhkarRoutes.get("/groups/:slug", async (c) => {
+	const group = await getGroup(c.env, c.req.param("slug"));
+	if (!group) return error(c, 404, "NOT_FOUND", "ADHKAR_GROUP_NOT_FOUND");
+	const categories = await c.env.DB.prepare(
+		`SELECT c.id, c.name, c.arabic_name, c.description, c.icon, c.sort_order,
+		        COUNT(a.id) AS adhkar_count
+		 FROM adhkar_group_categories gc
+		 JOIN dhikr_categories c ON c.id = gc.category_id AND c.is_active = 1
+		 LEFT JOIN adhkar a ON a.category_id = c.id AND a.is_active = 1
+		 WHERE gc.group_id = ?
+		 GROUP BY c.id
+		 ORDER BY gc.sort_order ASC, c.sort_order ASC`,
+	)
+		.bind(group.id)
+		.all();
+	const rows = (categories.results ?? []) as Array<Record<string, unknown>>;
+	return ok(c, {
+		...group,
+		category_count: rows.length,
+		adhkar_count: rows.reduce((sum, row) => sum + Number(row.adhkar_count ?? 0), 0),
+		categories: rows,
+	});
+});
+
+// GET /adhkar/groups/:slug/adhkar
+adhkarRoutes.get("/groups/:slug/adhkar", async (c) => {
+	const group = await getGroup(c.env, c.req.param("slug"));
+	if (!group) return error(c, 404, "NOT_FOUND", "ADHKAR_GROUP_NOT_FOUND");
+	const res = await c.env.DB.prepare(
+		`SELECT a.id, a.category_id, a.title, a.arabic_text, a.transliteration,
+		        a.translation, a.repeat_count, a.sort_order, a.audio_url,
+		        a.created_at, a.updated_at,
+		        c.name AS category_name, c.arabic_name AS category_arabic_name,
+		        c.description AS category_description, c.icon AS category_icon,
+		        c.sort_order AS category_sort_order
+		 FROM adhkar_group_categories gc
+		 JOIN dhikr_categories c ON c.id = gc.category_id AND c.is_active = 1
+		 JOIN adhkar a ON a.category_id = c.id AND a.is_active = 1
+		 WHERE gc.group_id = ?
+		 ORDER BY gc.sort_order ASC, c.sort_order ASC, a.sort_order ASC`,
+	)
+		.bind(group.id)
+		.all();
+
+	const categories = new Map<number, {
+		id: number;
+		name: string;
+		arabic_name: string | null;
+		description: string | null;
+		icon: string | null;
+		sort_order: number;
+		adhkar: Array<Record<string, unknown>>;
+	}>();
+	for (const raw of (res.results ?? []) as Array<Record<string, unknown>>) {
+		const categoryID = Number(raw.category_id);
+		if (!categories.has(categoryID)) {
+			categories.set(categoryID, {
+				id: categoryID,
+				name: String(raw.category_name ?? ""),
+				arabic_name: (raw.category_arabic_name as string | null) ?? null,
+				description: (raw.category_description as string | null) ?? null,
+				icon: (raw.category_icon as string | null) ?? null,
+				sort_order: Number(raw.category_sort_order ?? 0),
+				adhkar: [],
+			});
+		}
+		categories.get(categoryID)!.adhkar.push({
+			id: raw.id,
+			category_id: raw.category_id,
+			title: raw.title,
+			arabic_text: raw.arabic_text,
+			transliteration: raw.transliteration,
+			translation: raw.translation,
+			repeat_count: raw.repeat_count,
+			sort_order: raw.sort_order,
+			audio_url: raw.audio_url,
+			created_at: raw.created_at,
+			updated_at: raw.updated_at,
+		});
+	}
+	const categoryRows = [...categories.values()];
+	return ok(c, {
+		group,
+		category_count: categoryRows.length,
+		adhkar_count: categoryRows.reduce((sum, category) => sum + category.adhkar.length, 0),
+		categories: categoryRows,
+	});
+});
+
 // ---- authenticated adhkar routes --------------------------------------
 
 const adhkarProtected = new Hono<AppEnv>();

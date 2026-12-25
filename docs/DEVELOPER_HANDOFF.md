@@ -212,7 +212,7 @@ Known settings keys:
 
 ### 6.3 Quran (local D1) — `/quran`
 
-> **Updated 25 Dec 2026:** `quran_surahs` (114) and `quran_ayahs` (6,236) are seeded from the imported QuranEnc Uthmanic Hafs text (`seed/local_quran_from_quranenc.sql`) with Quran Foundation chapter metadata, juz numbers and sajdah markers. `quran_reciters` and `quran_audio` remain empty (0) because the `/quran/reciters` and `/quran/audio/*` routes now proxy Quran Foundation when the local tables are empty. The `PUT /quran/progress` FK bug is fixed (stores the global ayah row id).
+> **Updated 25 Dec 2026:** `quran_surahs` (114) and `quran_ayahs` (6,236) are seeded from the imported QuranEnc Uthmanic Hafs text (`seed/local_quran_from_quranenc.sql`) with Quran Foundation chapter metadata, juz numbers and sajdah markers. `quran_reciters` and `quran_audio` remain empty (0) because the `/quran/reciters` and `/quran/audio/*` routes now proxy Quran Foundation when the local tables are empty. The `PUT /quran/progress` FK bug is fixed (stores the global ayah row id). Full-surah audio also includes 215 complete recitations cached from MP3Quran.net, for **236 full-surah choices** total.
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
@@ -224,8 +224,8 @@ Known settings keys:
 | GET | `/quran/search?q=&limit=` | P | `LIKE` search on ayah text |
 | GET | `/quran/reciters`, `/quran/reciters/:id` | P | Ayah reciters; local rows first, else Quran Foundation |
 | GET | `/quran/audio/surah/:surahID?reciter=`, `/quran/audio/ayah/:ayahID?reciter=` | P | Audio rows with absolute URLs; local first, else provider |
-| GET | `/quran/audio/chapter-reciters` | P | Full-surah chapter reciters |
-| GET | `/quran/audio/chapter/:surahID?reciter=&segments=1` | P | Single full-surah audio file; optional verse timestamps |
+| GET | `/quran/audio/chapter-reciters` | P | 236 full-surah entries (21 Quran Foundation + 215 complete MP3Quran.net); `?source=all|quran_foundation|mp3quran` |
+| GET | `/quran/audio/chapter/:surahID?reciter=&segments=1` | P | Single full-surah audio file; Quran Foundation supports optional verse timestamps |
 | GET | `/quran/bookmarks` | A | Bookmarks |
 | POST | `/quran/bookmarks` | A | `{ayah_id}` |
 | DELETE | `/quran/bookmarks/:ayahID` | A | |
@@ -233,7 +233,7 @@ Known settings keys:
 | PUT | `/quran/progress` | A | `{surah_id, ayah_id, page_number?}` |
 | GET | `/quran/continue` | A | Same as progress |
 
-**Quran audio contract (Flutter):** `/quran/reciters` returns 12 ayah-by-ayah reciters (`id`, `name`, `style`, `audio_type:"ayah"`, `provider:"quran_foundation"`). Use those IDs with `/quran/audio/ayah/:ayahID` or `/quran/audio/surah/:surahID`. Full-surah qaris are separate: `/quran/audio/chapter-reciters` returns 21 reciters whose IDs must **not** be mixed with ayah recitation IDs; call `/quran/audio/chapter/:surahID?reciter=<chapter id>` (add `segments=1` for verse timestamps). All responses resolve relative/protocol-relative paths to absolute `https://` audio URLs. The app should stream those URLs and never call Quran Foundation directly.
+**Quran audio contract (Flutter):** `/quran/reciters` returns 12 ayah-by-ayah reciters (`id`, `name`, `style`, `audio_type:"ayah"`, `provider:"quran_foundation"`). Use those IDs with `/quran/audio/ayah/:ayahID` or `/quran/audio/surah/:surahID`. Full-surah qaris are separate: `/quran/audio/chapter-reciters` returns **236** entries — 21 Quran Foundation reciters and 215 complete MP3Quran.net recitations. Each item has `id`, `source`, `provider`, `style`, `qirat`; MP3Quran IDs are `100001`–`100215`. Call `/quran/audio/chapter/:surahID?reciter=<id>` (Quran Foundation supports `segments=1` for verse timestamps; MP3Quran returns direct CDN audio with `timestamps: []`). All responses resolve relative/protocol-relative paths to absolute `https://` audio URLs. The app should stream those URLs and never call the providers directly. MP3Quran credit: **Source: MP3Quran.net**.
 
 ### 6.4 Quran Foundation content — `/api/v1/quran`
 
@@ -266,13 +266,15 @@ Response includes `source.attribution`, `source.sourceUrl`, `source.version`. **
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/hadith/collections` | 11 collections |
+| GET | `/hadith/collections` | 11 collections; each includes `bookCount` |
 | GET | `/hadith/collections/:collectionName/books?page=&limit=` | limit ≤ 200 |
-| GET | `/hadith/collections/:collectionName/books/:bookNumber/hadiths?page=&limit=` | limit ≤ 50 |
+| GET | `/hadith/collections/:collectionName/topics?page=&limit=` | App-facing alias for books/topics (e.g. Sahih Muslim → Book of Faith) |
+| GET | `/hadith/collections/:collectionName/books/:bookNumber/topics` | Chapter-level topics inside a book with `hadithCount` |
+| GET | `/hadith/collections/:collectionName/books/:bookNumber/hadiths?page=&limit=&chapter=` | limit ≤ 50; optional `chapter` filter |
 | GET | `/hadith/search?q=&collection=&limit=` | q ≥ 3 chars, limit ≤ 50 |
 | GET | `/hadith/:collectionName/:hadithNumber` | Single hadith |
 
-Hadith shape: `{id, collection, bookNumber, hadithNumber, reference, chapterNumber, chapterTitle, arabic, english, grades[]}`. If the cache were empty the routes return `503 HADITH_NOT_IMPORTED`.
+Hadith flow for Flutter: collection → topic/book → chapter topic → hadiths. Hadith shape: `{id, collection, bookNumber, hadithNumber, reference, chapterNumber, chapterTitle, arabic, english, grades[]}`. If the cache were empty the routes return `503 HADITH_NOT_IMPORTED`.
 
 ### 6.7 HadeethEnc explained hadiths — `/hadeeth-enc`
 
@@ -290,9 +292,12 @@ Every response includes `source.attribution`; the detail includes the per-hadith
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/adhkar/categories` | P | Active categories |
+| GET | `/adhkar/categories` | P | Active source categories (132) |
 | GET | `/adhkar/categories/:id` | P | |
 | GET | `/adhkar/categories/:id/adhkar` | P | Ordered dhikr list |
+| GET | `/adhkar/groups` | P | 18 top-level browsing groups with category/adhkar counts |
+| GET | `/adhkar/groups/:slug` | P | Group + source categories + per-category counts |
+| GET | `/adhkar/groups/:slug/adhkar` | P | Group nested by category: `categories[].adhkar[]` |
 | GET | `/adhkar/:param` | P | Numeric = dhikr + sources; slug = category list (`morning`, `evening`, `post-salah`, `before-sleep`, `upon-waking`) |
 | POST | `/adhkar/:id/complete` | A | Optional `{increment}`; returns counts |
 | GET | `/adhkar/progress/today?date=` | A | Morning/evening/post-salah completion + overall percent |
@@ -304,6 +309,8 @@ Every response includes `source.attribution`; the detail includes the per-hadith
 
 Reminder `time` is the user's **local** time, interpreted with `settings.timezone`.
 **Fixed 24 Dec 2026:** completion/today/history now derive the date from the user's `user_settings.timezone` (same timezone as reminders), with UTC only as a fallback when no valid timezone is saved.
+
+**Grouped browsing added 25 Dec 2026:** `migrations/0012_adhkar_groups.sql` + `seed/adhkar_groups_seed.sql` add 18 top-level groups covering all 267 adhkar (morning-evening, sleep, prayer, purification, home, mosque-adhan, clothing, food-fasting, travel, protection, distress, forgiveness, marriage-family, illness-funerals, weather-moon, social-etiquette, hajj-umrah, remembrance). The original 132 categories and all source text remain unchanged. Flutter should use `/adhkar/groups` for the first screen, then `/adhkar/groups/:slug/adhkar` for the nested list.
 
 ### 6.9 Dua — `/dua`
 
@@ -414,7 +421,7 @@ Migrations `0001`–`0011` are applied to production.
 
 **Hadith:** `hadith_collections`, `hadith_books`, `hadiths`, `hadeethenc_categories`, `hadeethenc_hadeeths`, `hadeethenc_category_hadeeth`.
 
-**Adhkar/dua:** `dhikr_categories`, `adhkar`, `adhkar_sources`, `duas`, `adhkar_completion`, `adhkar_reminders`.
+**Adhkar/dua:** `dhikr_categories`, `adhkar`, `adhkar_sources`, `adhkar_groups`, `adhkar_group_categories`, `duas`, `adhkar_completion`, `adhkar_reminders`.
 
 **Scholarships:** `scholarships` (curated funding opportunities with official links, deadline text, status, source and verification date).
 
@@ -438,12 +445,13 @@ Migrations `0001`–`0011` are applied to production.
 | `adhkar` | 267 |
 | `adhkar_sources` | 227 |
 | `quran_surahs` / `quran_ayahs` | **114 / 6,236** |
-| `quran_reciters` / `quran_audio` | 0 / 0 local rows; `/quran/reciters` and `/quran/audio/*` proxy Quran Foundation (12 ayah reciters, 21 chapter reciters) |
+| `quran_reciters` / `quran_audio` | 0 / 0 local rows; `/quran/reciters` and `/quran/audio/*` proxy Quran Foundation (12 ayah reciters) |
+| `quran_mp3quran_reciters` | 215 complete full-surah MP3Quran.net recitations |
 | `duas` | **67** (all with source reference) |
 | `scholarships` | **50** (curated, verified 24 Dec 2026) |
 | `users` | 3 |
 
-The app's Quran content comes from Quran Foundation + QuranEnc; local surah/ayah text is also populated from QuranEnc Hafs for the `/quran` routes and bookmarks/progress. Adhkar and dua content are populated (Hisnul Muslim); recitation audio remains provider-based.
+The app's Quran content comes from Quran Foundation + QuranEnc; local surah/ayah text is also populated from QuranEnc Hafs for the `/quran` routes and bookmarks/progress. Adhkar and dua content are populated (Hisnul Muslim); adhkar now have 18 browsing groups. Recitation audio is provider-backed: 12 ayah reciters from Quran Foundation, plus 21 Quran Foundation and 215 MP3Quran full-surah recitations.
 
 ---
 
@@ -677,18 +685,21 @@ The Flutter app already exists but its repository is **not** in this workspace. 
 
 **Quran**
 - Surah list, reader (Arabic + translation/tafsir selector), ayah audio.
-- Audio: call `/quran/reciters` for the qari list, `/quran/audio/ayah/:id?reciter=` for a single ayah or `/quran/audio/surah/:id?reciter=` for the whole surah; stream the absolute `audio_url`. Full-surah qaris use `/quran/audio/chapter-reciters` + `/quran/audio/chapter/:id?reciter=` (separate IDs; optional `segments=1` timestamps). Backend routes are live.
+- Audio: call `/quran/reciters` for the 12 ayah-by-ayah qaris, `/quran/audio/ayah/:id?reciter=` for a single ayah or `/quran/audio/surah/:id?reciter=` for the whole surah; stream the absolute `audio_url`. Full-surah qaris use `/quran/audio/chapter-reciters` (236 choices: 21 Quran Foundation + 215 MP3Quran) + `/quran/audio/chapter/:id?reciter=` (optional `segments=1` timestamps for Quran Foundation). Backend routes are live.
 - Bookmarks, last-read "continue", search.
 - Source picker grouped by language and kind; attribution visible with the text.
-- Acceptance: long surahs render without truncation; RTL Arabic correct; attribution displayed for QuranEnc works; audio plays from the returned URLs and stops/switches qari cleanly.
+- Acceptance: long surahs render without truncation; RTL Arabic correct; attribution displayed for QuranEnc works; audio plays from the returned URLs and stops/switches qari cleanly. Show MP3Quran credit for those recitations.
 
 **Hadith**
-- Collections → books → hadith list → detail (Arabic + English + grades + reference).
+- Collections → topic/book → chapter topic → hadith list → detail (Arabic + English + grades + reference).
+- Backend hierarchy: `/hadith/collections` → `/hadith/collections/:name/topics` → `/hadith/collections/:name/books/:book/topics` → `/hadith/collections/:name/books/:book/hadiths?chapter=`.
 - Search with collection filter.
 - HadeethEnc tab: language → categories → list → detail with explanation, hints and source link.
 
 **Adhkar / Dua**
-- Categories, dhikr list with repeat counter and completion, daily progress, reminders (local time), history.
+- First screen: 18 top-level groups from `/adhkar/groups` (Morning & Evening, Sleep, Prayer, Travel, Protection, etc.).
+- Select group → `/adhkar/groups/:slug/adhkar` → show the source categories and their adhkar; keep the repeat counter, completion, daily progress, reminders (local time) and history.
+- The older 132-category list remains available via `/adhkar/categories`.
 - Dua categories/list/detail (9 categories, 67 sourced duas now live).
 
 **Khatm**
@@ -771,7 +782,7 @@ Required order of work:
 | Quran Foundation search | Pending approval of the `search` scope. |
 | Dua content | **Fixed 24 Dec 2026:** 67 sourced duas across 9 categories live. |
 | Scholarship directory | 50 curated funding opportunities live from official provider pages. Deadlines and links must be re-verified at least monthly; records with annual/variable windows intentionally have no invented `deadline_date`. |
-| Local Quran/audio tables | `quran_surahs` (114) and `quran_ayahs` (6,236) **seeded 24 Dec 2026** from QuranEnc Hafs. `quran_reciters`/`quran_audio` remain 0 locally; the public `/quran` audio routes now proxy Quran Foundation with absolute audio URLs, while D1 remains the optional local cache. Flutter still needs its audio player UI wired/tested against these endpoints. |
+| Local Quran/audio tables | `quran_surahs` (114) and `quran_ayahs` (6,236) **seeded 24 Dec 2026** from QuranEnc Hafs. `quran_reciters`/`quran_audio` remain 0 locally; `/quran` audio routes proxy Quran Foundation, and `quran_mp3quran_reciters` caches 215 complete MP3Quran recitations. **236 full-surah choices** total. Flutter still needs its audio player UI tested against these endpoints. |
 | Adhkar completion date | **Fixed 24 Dec 2026:** completion/today/history use user timezone from settings, matching reminders. |
 | Email links | **Fixed 24 Dec 2026:** GET `/auth/verify-email` and GET `/auth/reset-password` now serve browser pages; reset form posts to the API. JSON POST endpoints unchanged for the app. |
 | Passkeys on mobile | Current origin is the web origin; native passkeys need platform association and origin review. |

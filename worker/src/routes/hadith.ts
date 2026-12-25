@@ -62,7 +62,9 @@ hadithRoutes.get("/collections", async (c) => {
 	try {
 		if ((await countCollections(c)) === 0) throw notImported();
 		const res = await c.env.DB.prepare(
-			`SELECT ${COLLECTION_COLS} FROM hadith_collections ORDER BY total_hadith DESC`,
+			`SELECT ${COLLECTION_COLS},
+			        (SELECT COUNT(*) FROM hadith_books b WHERE b.collection = hadith_collections.name) AS book_count
+			 FROM hadith_collections ORDER BY total_hadith DESC`,
 		).all();
 		return ok(
 			c,
@@ -72,6 +74,7 @@ hadithRoutes.get("/collections", async (c) => {
 				titleAr: r.title_ar,
 				intro: r.intro_en,
 				totalHadith: r.total_hadith,
+				bookCount: r.book_count,
 				importedAt: r.imported_at,
 			})),
 		);
@@ -125,18 +128,104 @@ hadithRoutes.get("/collections/:collectionName/books", async (c) => {
 	}
 });
 
-// GET /hadith/collections/:collectionName/books/:bookNumber/hadiths?page=&limit=
+// GET /hadith/collections/:collectionName/topics?page=&limit=
+// "Topics" is the app-facing name for the collection's books (e.g. Sahih
+// Muslim -> The Book of Faith, The Book of Purification, ...).
+hadithRoutes.get("/collections/:collectionName/topics", async (c) => {
+	const name = c.req.param("collectionName");
+	if (!name) return error(c, 400, "INVALID_COLLECTION", "Invalid collection");
+	const page = intParam(c.req.query("page"), 1, 1, 1000);
+	const limit = intParam(c.req.query("limit"), 50, 1, 200);
+	try {
+		const total = (await c.env.DB.prepare(
+			"SELECT COUNT(*) AS n FROM hadith_books WHERE collection = ?",
+		)
+			.bind(name)
+			.first()) as { n: number } | null;
+		if (!total?.n) {
+			const known = (await c.env.DB.prepare(
+				"SELECT COUNT(*) AS n FROM hadith_collections",
+			).first()) as { n: number } | null;
+			if (!known?.n) throw notImported();
+			return error(c, 404, "HADITH_COLLECTION_NOT_FOUND", "Collection not imported");
+		}
+		const res = await c.env.DB.prepare(
+			`SELECT book_number, name_en, name_ar, hadith_start, hadith_end, hadith_count
+			 FROM hadith_books WHERE collection = ?
+			 ORDER BY CAST(book_number AS INTEGER) ASC LIMIT ? OFFSET ?`,
+		)
+			.bind(name, limit, (page - 1) * limit)
+			.all();
+		const topics = (res.results ?? []).map((r) => ({
+			bookNumber: r.book_number,
+			topicNumber: r.book_number,
+			nameEn: r.name_en,
+			nameAr: r.name_ar,
+			hadithStart: r.hadith_start,
+			hadithEnd: r.hadith_end,
+			hadithCount: r.hadith_count,
+		}));
+		return ok(c, { collection: name, total: total.n, page, limit, topics });
+	} catch (e) {
+		return handleError(c, e);
+	}
+});
+
+// GET /hadith/collections/:collectionName/books/:bookNumber/topics
+// Chapter-level topics inside one book, with hadith counts.
+hadithRoutes.get("/collections/:collectionName/books/:bookNumber/topics", async (c) => {
+	const name = c.req.param("collectionName");
+	const book = c.req.param("bookNumber");
+	if (!name || !book) return error(c, 400, "INVALID_COLLECTION", "Invalid collection or book");
+	try {
+		const res = await c.env.DB.prepare(
+			`SELECT chapter_number, chapter_title_en, COUNT(*) AS hadith_count,
+			        MIN(CAST(hadith_number AS INTEGER)) AS first_hadith_number
+			 FROM hadiths
+			 WHERE collection = ? AND book_number = ? AND chapter_number IS NOT NULL
+			 GROUP BY chapter_number, chapter_title_en
+			 ORDER BY CAST(chapter_number AS INTEGER) ASC`,
+		)
+			.bind(name, book)
+			.all();
+		const topics = (res.results ?? []).map((r) => ({
+			chapterNumber: r.chapter_number,
+			topicNumber: r.chapter_number,
+			chapterTitle: r.chapter_title_en,
+			nameEn: r.chapter_title_en,
+			hadithCount: r.hadith_count,
+			firstHadithNumber: r.first_hadith_number,
+		}));
+		if (topics.length === 0) {
+			const anyRow = (await c.env.DB.prepare(
+				"SELECT COUNT(*) AS n FROM hadith_collections",
+			).first()) as { n: number } | null;
+			if (!anyRow?.n) throw notImported();
+			return error(c, 404, "HADITH_BOOK_NOT_FOUND", "Book or chapter topics not found in the local cache");
+		}
+		return ok(c, { collection: name, bookNumber: book, total: topics.length, topics });
+	} catch (e) {
+		return handleError(c, e);
+	}
+});
+
+// GET /hadith/collections/:collectionName/books/:bookNumber/hadiths?page=&limit=&chapter=
 hadithRoutes.get("/collections/:collectionName/books/:bookNumber/hadiths", async (c) => {
 	const name = c.req.param("collectionName");
 	const book = c.req.param("bookNumber");
 	if (!name || !book) return error(c, 400, "INVALID_COLLECTION", "Invalid collection or book");
 	const page = intParam(c.req.query("page"), 1, 1, 500);
 	const limit = intParam(c.req.query("limit"), 20, 1, 50);
+	const chapter = (c.req.query("chapter") ?? "").trim();
 	try {
+		const where = chapter
+			? "collection = ? AND book_number = ? AND chapter_number = ?"
+			: "collection = ? AND book_number = ?";
+		const args: (string | number)[] = chapter ? [name, book, chapter] : [name, book];
 		const total = (await c.env.DB.prepare(
-			"SELECT COUNT(*) AS n FROM hadiths WHERE collection = ? AND book_number = ?",
+			`SELECT COUNT(*) AS n FROM hadiths WHERE ${where}`,
 		)
-			.bind(name, book)
+			.bind(...args)
 			.first()) as { n: number } | null;
 		if (!total?.n) {
 			const anyRow = (await c.env.DB.prepare(
@@ -147,14 +236,15 @@ hadithRoutes.get("/collections/:collectionName/books/:bookNumber/hadiths", async
 		}
 		const res = await c.env.DB.prepare(
 			`SELECT ${HADITH_COLS} FROM hadiths
-			 WHERE collection = ? AND book_number = ?
+			 WHERE ${where}
 			 ORDER BY CAST(hadith_number AS INTEGER) ASC LIMIT ? OFFSET ?`,
 		)
-			.bind(name, book, limit, (page - 1) * limit)
+			.bind(...args, limit, (page - 1) * limit)
 			.all();
 		return ok(c, {
 			collection: name,
 			bookNumber: book,
+			chapter: chapter || null,
 			total: total.n,
 			page,
 			limit,

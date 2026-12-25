@@ -22,6 +22,9 @@ export const quranAudioRoutes = new Hono<AppEnv>();
 
 const RECITER_COLS = "id, name, arabic_name, identifier, description, audio_base_url, is_active, created_at, updated_at";
 const AUDIO_COLS = "id, reciter_id, surah_id, ayah_id, audio_url, duration_ms, start_ms, end_ms, format, created_at";
+const MP3QURAN_COLS =
+	"id, source_reciter_id, source_moshaf_id, name, arabic_name, style, qirat, audio_base_url, surah_total, surah_list, source_url, is_active, verified_at";
+const MP3QURAN_PROVIDER = "mp3quran";
 
 type Row = Record<string, unknown>;
 
@@ -100,6 +103,7 @@ function normalizeChapterReciter(row: Row) {
 		qirat,
 		translated_name: row.translated_name ?? null,
 		audio_type: "chapter",
+		source: "quran_foundation",
 		provider: QURAN_PROVIDER,
 	};
 }
@@ -112,6 +116,133 @@ async function providerRecitations(env: AppEnv["Bindings"], language: string): P
 async function providerChapterReciters(env: AppEnv["Bindings"], language: string): Promise<Row[]> {
 	const data = asRow(await quranProviderGet(env, "/content/api/v4/resources/chapter_reciters", { language }));
 	return asRows(data.reciters ?? data.resources);
+}
+
+async function providerQaris(env: AppEnv["Bindings"]): Promise<Row[]> {
+	const data = await quranProviderGet(env, "/content/api/v4/audio/qaris", {});
+	return Array.isArray(data) ? data.map(asRow) : asRows(asRow(data).qaris ?? asRow(data).reciters);
+}
+
+function normalizeQari(row: Row) {
+	const id = Number(row.id);
+	if (!Number.isFinite(id) || id <= 0) return null;
+	return {
+		id,
+		reciter_id: id,
+		name: str(row.name) ?? `Qari ${id}`,
+		arabic_name: str(row.arabic_name),
+		identifier: `qf_qari_${id}`,
+		description: str(row.description) ?? "QuranicAudio recitation",
+		audio_base_url: QURAN_CHAPTER_AUDIO_BASE,
+		is_active: row.home === false ? 0 : 1,
+		home: row.home === true,
+		format: str(row.format) ?? "mp3",
+		section_id: Number.isFinite(Number(row.section_id)) ? Number(row.section_id) : null,
+		audio_type: "chapter",
+		provider: QURAN_PROVIDER,
+	};
+}
+
+async function getMp3QuranReciter(env: AppEnv["Bindings"], id: number): Promise<Row | null> {
+	const row = await env.DB.prepare(`SELECT ${MP3QURAN_COLS} FROM quran_mp3quran_reciters WHERE id = ? AND is_active = 1`)
+		.bind(id)
+		.first();
+	return row ? asRow(row) : null;
+}
+
+async function localMp3QuranReciters(env: AppEnv["Bindings"]): Promise<Row[]> {
+	const res = await env.DB.prepare(`SELECT ${MP3QURAN_COLS} FROM quran_mp3quran_reciters WHERE is_active = 1 ORDER BY name ASC`).all();
+	return (res.results ?? []).map(asRow);
+}
+
+function shapeMp3QuranReciter(row: Row) {
+	const id = Number(row.id);
+	if (!Number.isFinite(id) || id <= 0) return null;
+	const sourceReciterID = Number(row.source_reciter_id);
+	const sourceMoshafID = Number(row.source_moshaf_id);
+	const style = str(row.style);
+	return {
+		id,
+		reciter_id: id,
+		name: str(row.name) ?? `Qari ${id}`,
+		arabic_name: str(row.arabic_name),
+		identifier: `mp3quran_${sourceReciterID}_${sourceMoshafID}`,
+		description: style ?? "Quran recitation",
+		audio_base_url: str(row.audio_base_url),
+		is_active: 1,
+		beta: false,
+		style,
+		qirat: str(row.qirat),
+		translated_name: null,
+		audio_type: "chapter",
+		provider: MP3QURAN_PROVIDER,
+		source: MP3QURAN_PROVIDER,
+		source_reciter_id: sourceReciterID,
+		source_moshaf_id: sourceMoshafID,
+		surah_total: Number(row.surah_total),
+		source_url: str(row.source_url),
+		verified_at: str(row.verified_at),
+	};
+}
+
+function surahListHas(list: unknown, surahNumber: number): boolean {
+	return String(list ?? "")
+		.split(",")
+		.map((part) => Number(part.trim()))
+		.includes(surahNumber);
+}
+
+function mp3QuranChapterPayload(surah: { id: number; number: number }, reciterID: number, row: Row) {
+	const base = str(row.audio_base_url);
+	if (!base) return null;
+	const audioURL = `${base.endsWith("/") ? base : `${base}/`}${String(surah.number).padStart(3, "0")}.mp3`;
+	return {
+		id: reciterID,
+		surah_id: surah.id,
+		surah_number: surah.number,
+		reciter_id: reciterID,
+		chapter_id: surah.number,
+		audio_url: audioURL,
+		duration_ms: null,
+		file_size: null,
+		format: "mp3",
+		timestamps: [],
+		provider: MP3QURAN_PROVIDER,
+		source: MP3QURAN_PROVIDER,
+		style: str(row.style),
+		qirat: str(row.qirat),
+		source_url: str(row.source_url),
+	};
+}
+
+async function providerChapterAudio(
+	env: AppEnv["Bindings"],
+	reciterID: number,
+	surahNumber: number,
+	wantSegments: boolean,
+): Promise<Row | null> {
+	const params: Record<string, string> = wantSegments ? { segments: "true" } : {};
+	const data = asRow(await quranProviderGet(env, `/content/api/v4/chapter_recitations/${reciterID}/${surahNumber}`, params));
+	const file = asRow(data.audio_file);
+	return str(file.audio_url) ? file : null;
+}
+
+function chapterAudioPayload(surah: { id: number; number: number }, reciterID: number, file: Row) {
+	const url = str(file.audio_url);
+	if (!url) return null;
+	return {
+		id: file.id ?? null,
+		surah_id: surah.id,
+		surah_number: surah.number,
+		reciter_id: reciterID,
+		chapter_id: Number(file.chapter_id ?? surah.number),
+		audio_url: resolveQuranChapterAudioUrl(url),
+		duration_ms: Number.isFinite(Number(file.duration)) ? Number(file.duration) : null,
+		file_size: Number.isFinite(Number(file.file_size)) ? Number(file.file_size) : null,
+		format: str(file.format) ?? "mp3",
+		timestamps: asRows(file.timestamps),
+		provider: QURAN_PROVIDER,
+	};
 }
 
 async function getSurah(env: AppEnv["Bindings"], surahID: number): Promise<{ id: number; number: number; name: string } | null> {
@@ -305,13 +436,27 @@ quranAudioRoutes.get("/audio/ayah/:ayahID", async (c) => {
 	}
 });
 
-// GET /quran/audio/chapter-reciters?language=en
+// GET /quran/audio/chapter-reciters?language=en&source=all|quran_foundation|mp3quran
 quranAudioRoutes.get("/audio/chapter-reciters", async (c) => {
+	const source = (c.req.query("source") ?? "all").trim().toLowerCase();
+	if (!["all", "quran_foundation", "mp3quran"].includes(source)) {
+		return error(c, 400, "INVALID_SOURCE", "source must be all, quran_foundation or mp3quran");
+	}
 	try {
-		const language = (c.req.query("language") ?? "en").trim() || "en";
-		const reciters = (await providerChapterReciters(c.env, language))
-			.map(normalizeChapterReciter)
-			.filter((item): item is NonNullable<typeof item> => item !== null);
+		const reciters: Array<ReturnType<typeof normalizeChapterReciter> | ReturnType<typeof shapeMp3QuranReciter>> = [];
+		if (source === "all" || source === "quran_foundation") {
+			const language = (c.req.query("language") ?? "en").trim() || "en";
+			for (const row of await providerChapterReciters(c.env, language)) {
+				const item = normalizeChapterReciter(row);
+				if (item) reciters.push(item);
+			}
+		}
+		if (source === "all" || source === "mp3quran") {
+			for (const row of await localMp3QuranReciters(c.env)) {
+				const item = shapeMp3QuranReciter(row);
+				if (item) reciters.push(item);
+			}
+		}
 		return ok(c, reciters);
 	} catch (e) {
 		return handleError(c, e);
@@ -327,25 +472,76 @@ quranAudioRoutes.get("/audio/chapter/:surahID", async (c) => {
 	try {
 		const surah = await getSurah(c.env, surahID);
 		if (!surah) return error(c, 404, "NOT_FOUND", "SURAH_NOT_FOUND");
+		if (reciterID >= 100000) {
+			const row = await getMp3QuranReciter(c.env, reciterID);
+			if (!row) return error(c, 404, "NOT_FOUND", "RECITER_NOT_FOUND");
+			if (!surahListHas(row.surah_list, surah.number)) return error(c, 404, "NOT_FOUND", "AUDIO_NOT_FOUND");
+			const payload = mp3QuranChapterPayload(surah, reciterID, row);
+			if (!payload) return error(c, 404, "NOT_FOUND", "AUDIO_NOT_FOUND");
+			return ok(c, payload);
+		}
 		const wantSegments = c.req.query("segments") === "1" || c.req.query("segments") === "true";
-		const params: Record<string, string> = wantSegments ? { segments: "true" } : {};
-		const data = asRow(await quranProviderGet(c.env, `/content/api/v4/chapter_recitations/${reciterID}/${surah.number}`, params));
-		const file = asRow(data.audio_file);
-		const url = str(file.audio_url);
-		if (!file || !url) return error(c, 404, "NOT_FOUND", "AUDIO_NOT_FOUND");
-		return ok(c, {
-			id: file.id ?? null,
-			surah_id: surah.id,
-			surah_number: surah.number,
-			reciter_id: reciterID,
-			chapter_id: Number(file.chapter_id ?? surah.number),
-			audio_url: resolveQuranChapterAudioUrl(url),
-			duration_ms: Number.isFinite(Number(file.duration)) ? Number(file.duration) : null,
-			file_size: Number.isFinite(Number(file.file_size)) ? Number(file.file_size) : null,
-			format: str(file.format) ?? "mp3",
-			timestamps: asRows(file.timestamps),
-			provider: QURAN_PROVIDER,
-		});
+		const file = await providerChapterAudio(c.env, reciterID, surah.number, wantSegments);
+		const payload = file ? chapterAudioPayload(surah, reciterID, file) : null;
+		if (!payload) return error(c, 404, "NOT_FOUND", "AUDIO_NOT_FOUND");
+		return ok(c, payload);
+	} catch (e) {
+		return handleError(c, e);
+	}
+});
+
+// GET /quran/audio/qaris?home=1&section_id=&q=
+// Larger QuranicAudio qari catalogue (same ID space as chapter reciters).
+quranAudioRoutes.get("/audio/qaris", async (c) => {
+	try {
+		let qaris = (await providerQaris(c.env))
+			.map(normalizeQari)
+			.filter((item): item is NonNullable<typeof item> => item !== null);
+
+		const home = c.req.query("home");
+		if (home === "1" || home === "true") qaris = qaris.filter((q) => q.home === true);
+
+		const sectionID = positiveQuery(c.req.query("section_id"));
+		if (sectionID !== null) qaris = qaris.filter((q) => q.section_id === sectionID);
+
+		const q = (c.req.query("q") ?? "").trim().toLowerCase();
+		if (q) {
+			qaris = qaris.filter((item) => `${item.name} ${item.arabic_name ?? ""}`.toLowerCase().includes(q));
+		}
+		return ok(c, qaris);
+	} catch (e) {
+		return handleError(c, e);
+	}
+});
+
+// GET /quran/audio/qaris/:id
+quranAudioRoutes.get("/audio/qaris/:id", async (c) => {
+	const id = parseID(c.req.param("id"));
+	if (id === null || id <= 0) return error(c, 400, "INVALID_RECITER_ID", "Invalid reciter id");
+	try {
+		const row = (await providerQaris(c.env)).find((r) => Number(r.id) === id);
+		const qari = row ? normalizeQari(row) : null;
+		if (!qari) return error(c, 404, "NOT_FOUND", "RECITER_NOT_FOUND");
+		return ok(c, qari);
+	} catch (e) {
+		return handleError(c, e);
+	}
+});
+
+// GET /quran/audio/qaris/:id/chapter/:surahID?segments=1
+quranAudioRoutes.get("/audio/qaris/:id/chapter/:surahID", async (c) => {
+	const reciterID = parseID(c.req.param("id"));
+	const surahID = parseID(c.req.param("surahID"));
+	if (reciterID === null || reciterID <= 0) return error(c, 400, "INVALID_RECITER_ID", "Invalid reciter id");
+	if (surahID === null || surahID <= 0) return error(c, 400, "INVALID_SURAH_ID", "Invalid surah id");
+	try {
+		const surah = await getSurah(c.env, surahID);
+		if (!surah) return error(c, 404, "NOT_FOUND", "SURAH_NOT_FOUND");
+		const wantSegments = c.req.query("segments") === "1" || c.req.query("segments") === "true";
+		const file = await providerChapterAudio(c.env, reciterID, surah.number, wantSegments);
+		const payload = file ? chapterAudioPayload(surah, reciterID, file) : null;
+		if (!payload) return error(c, 404, "NOT_FOUND", "AUDIO_NOT_FOUND");
+		return ok(c, payload);
 	} catch (e) {
 		return handleError(c, e);
 	}

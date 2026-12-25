@@ -476,10 +476,11 @@ audio routes below, which fill from Quran Foundation when the local
 
 ## Quran recitation audio (Flutter-ready)
 
-The Worker proxies Quran Foundation audio metadata with its server-side
-credentials and always returns **absolute https audio URLs**; Flutter should
-never call Quran Foundation directly. No reciter/audio seed is required. The
-existing app-wired routes now work:
+The Worker combines Quran Foundation audio metadata with a cached MP3Quran.net
+full-surah catalogue and always returns **absolute https audio URLs**; Flutter
+should never call either provider directly. The existing app-wired routes
+work, and the full-surah catalogue has grown to **236 recitations** (21 Quran
+Foundation + 215 complete MP3Quran recitations):
 
 ```
 GET /quran/reciters?language=en
@@ -507,16 +508,27 @@ Full-surah (single MP3) qaris are separate because Quran Foundation's chapter
 reciter IDs are **not interchangeable** with ayah-by-ayah recitation IDs:
 
 ```
-GET /quran/audio/chapter-reciters?language=en
-GET /quran/audio/chapter/:surahID?reciter=<chapter reciter id>&segments=1
+GET /quran/audio/chapter-reciters?language=en&source=all|quran_foundation|mp3quran
+GET /quran/audio/chapter/:surahID?reciter=<full-surah reciter id>&segments=1
 ```
 
-- `/quran/audio/chapter-reciters` lists 21 full-chapter reciters with
-  `id`, `name`, `style`, `qirat`, `beta`, `audio_type: "chapter"`.
-- `/quran/audio/chapter/:surahID?reciter=` returns `{audio_url, duration_ms,
-  file_size, format, timestamps, reciter_id, surah_id, surah_number}`.
-  Pass `segments=1` to include verse-level `timestamps` for highlighting.
-  Without `reciter`, the route returns `400 INVALID_RECITER_ID`.
+- `/quran/audio/chapter-reciters` returns **236** full-surah entries by default:
+  21 Quran Foundation chapter reciters plus 215 complete MP3Quran.net
+  recitations. Use `?source=mp3quran` for the 215 MP3Quran entries only, or
+  `?source=quran_foundation` for the old 21-entry list.
+- Every item has a stable integer `id`, `name`, `style`, `qirat`,
+  `audio_type: "chapter"`, `source`, `provider`, and for MP3Quran
+  `source_reciter_id`, `source_moshaf_id`, `surah_total`, `source_url`.
+- `/quran/audio/chapter/:surahID?reciter=` works with either source. Quran
+  Foundation IDs return `{audio_url, duration_ms, file_size, format,
+  timestamps, reciter_id, surah_id, surah_number}`; pass `segments=1` for
+  verse timestamps. MP3Quran IDs are `100001`–`100215` and return the direct
+  CDN `audio_url` (`001.mp3` … `114.mp3`), with `timestamps: []` because that
+  source does not provide verse timing in this cache.
+- MP3Quran metadata is seeded by `seed/mp3quran_reciters_seed.sql`; regenerate
+  it with `node scripts/build_mp3quran_seed.mjs`. Audio stays on
+  `cdn.mp3quran.net`; attribution is `Source: MP3Quran.net`.
+- Without `reciter`, the route returns `400 INVALID_RECITER_ID`.
 
 Raw provider resource lists are also corrected under
 `/api/v1/quran/resources/:resource` for `translations`, `tafsirs`,
@@ -532,16 +544,67 @@ Flutter wiring checklist:
    and play the returned rows in order (use row `audio_url`; keep existing
    local progress/bookmark IDs).
 4. Optional full-surah single-file player: pick from
-   `/quran/audio/chapter-reciters`, then
-   `/quran/audio/chapter/<surah id>?reciter=<chapter id>&segments=1`; use
-   `timestamps[].timestamp_from/timestamp_to` for verse highlighting.
+   `/quran/audio/chapter-reciters` (236 entries; filter by `source=mp3quran`
+   or `source=quran_foundation` if desired), then
+   `/quran/audio/chapter/<surah id>?reciter=<id>&segments=1`; use
+   `timestamps[].timestamp_from/timestamp_to` for verse highlighting when
+   available.
 5. Do not store audio files in D1 or the repo; stream from the returned CDN
-   URLs. Attribution/provenance is included in `provider`.
+   URLs. Attribution/provenance is included in `source`/`provider`; MP3Quran
+   audio credit is **MP3Quran.net**.
 
 The `/quran/audio` routes are public (no auth required), matching the existing
 Quran read routes. Tests: `node scripts/check_quran_audio_local.mjs` mocks
-OAuth/Quran Foundation and verifies URL resolution, shapes and validation.
+OAuth/Quran Foundation and MP3Quran rows, and verifies URL resolution, shapes
+and validation.
 
+
+## Grouped adhkar and hadith topics (Flutter-ready)
+
+### Adhkar groups
+
+The original 132 Hisnul Muslim categories remain available, but the app can
+now show 18 short top-level topics first:
+
+```
+GET /adhkar/groups
+GET /adhkar/groups/:slug
+GET /adhkar/groups/:slug/adhkar
+```
+
+- `/adhkar/groups` returns each group with `category_count` and
+  `adhkar_count`; all 267 adhkar are covered across the 18 groups.
+- `/adhkar/groups/:slug` returns the group plus its source categories and
+  per-category counts.
+- `/adhkar/groups/:slug/adhkar` returns the groups nested by category:
+  `categories[].adhkar[]`, ready for “select topic → list adhkar”.
+- Example slugs: `morning-evening`, `sleep`, `prayer`, `travel`,
+  `protection`, `distress`, `forgiveness`, `marriage-family`,
+  `illness-funerals`, `hajj-umrah`.
+- The older `/adhkar/categories` and `/adhkar/categories/:id/adhkar` routes
+  remain unchanged.
+- Apply `migrations/0012_adhkar_groups.sql` then
+  `seed/adhkar_groups_seed.sql`. The seed is idempotent and does not modify
+  adhkar text or sources.
+
+### Hadith hierarchy
+
+```
+GET /hadith/collections
+GET /hadith/collections/:collectionName/topics
+GET /hadith/collections/:collectionName/books/:bookNumber/topics
+GET /hadith/collections/:collectionName/books/:bookNumber/hadiths?chapter=
+```
+
+- `/hadith/collections` now includes `bookCount` (e.g. Sahih Muslim has 57).
+- `/hadith/collections/:name/topics` is the app-facing name for the
+  collection’s books: Sahih Muslim → The Book of Faith, Purification, etc.
+- `/books/:book/topics` lists chapter-level topics inside a book with
+  `chapterTitle` and `hadithCount`.
+- `/hadiths?chapter=` filters a book’s hadiths to one chapter topic, so the
+  flow is: collection → topic/book → chapter → hadiths.
+- The original `/books` and `/books/:book/hadiths` routes still work; `books`
+  is retained as the underlying library term.
 
 To rebuild the seed SQL after changing the source datasets:
 

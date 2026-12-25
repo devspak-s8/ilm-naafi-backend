@@ -85,6 +85,12 @@ try {
 		        (2, 1, 2, 'الحمد لله', 1, 1, 1, 1, 0, datetime('now')),
 		        (3, 2, 1, 'الم', 2, 1, 1, 1, 0, datetime('now'))`,
 	).run();
+	db.prepare(
+		`INSERT INTO quran_mp3quran_reciters
+		 (id, source_reciter_id, source_moshaf_id, name, arabic_name, style, qirat, audio_base_url, surah_total, surah_list, source_url, is_active, verified_at)
+		 VALUES (100001, 1, 1, 'Ibrahim Al-Akdar', NULL, 'Rewayat Hafs A''n Assem - Murattal', 'Hafs',
+		         'https://cdn.mp3quran.net/audio/ibrahim-akhdar/r1/', 1, '1', 'https://mp3quran.net/eng/', 1, '2026-12-25')`,
+	).run();
 
 	const requests = [];
 	const originalFetch = globalThis.fetch;
@@ -119,6 +125,28 @@ try {
 				],
 			});
 		}
+		if (url.pathname === "/content/api/v4/audio/qaris") {
+			return jsonResponse([
+				{
+					id: 7,
+					name: "Mishari Rashid al-Afasy",
+					arabic_name: "مشاري راشد العفاسي",
+					format: "mp3",
+					section_id: 1,
+					description: "QuranicAudio recitation",
+					home: true,
+				},
+				{
+					id: 176,
+					name: "Ahmed Abdelhamid Tahoun",
+					arabic_name: "أحمد عبد الحميد طاحون",
+					format: "mp3",
+					section_id: 2,
+					description: "QuranicAudio recitation",
+					home: false,
+				},
+			]);
+		}
 		if (url.pathname === "/content/api/v4/quran/recitations/7") {
 			check("chapter filter passed to provider", url.searchParams.get("chapter_number") === "1" && url.searchParams.get("fields") === "duration");
 			return jsonResponse({
@@ -143,6 +171,19 @@ try {
 					audio_url: "https://download.quranicaudio.com/qdc/abu_bakr_shatri/murattal/1.mp3",
 					duration: 53000,
 					timestamps: [{ verse_key: "1:1", timestamp_from: 0, timestamp_to: 5000, duration: -5000 }],
+				},
+			});
+		}
+		if (url.pathname === "/content/api/v4/chapter_recitations/7/1") {
+			return jsonResponse({
+				audio_file: {
+					id: 999,
+					chapter_id: 1,
+					file_size: 123456,
+					format: "mp3",
+					audio_url: "https://download.quranicaudio.com/qdc/mishari_alafasy/1.mp3",
+					duration: 60000,
+					timestamps: [],
 				},
 			});
 		}
@@ -240,8 +281,22 @@ try {
 	const chapterReciters = await get("/quran/audio/chapter-reciters");
 	const chRows = chapterReciters.json?.data ?? [];
 	check(
-		"GET /quran/audio/chapter-reciters",
-		chapterReciters.status === 200 && chRows.length === 1 && chRows[0].id === 4 && chRows[0].audio_type === "chapter" && chRows[0].style === "Murattal" && chRows[0].qirat === "Hafs",
+		"GET /quran/audio/chapter-reciters merges QF + MP3Quran",
+		chapterReciters.status === 200 &&
+			chRows.length === 2 &&
+			chRows[0].id === 4 &&
+			chRows[0].audio_type === "chapter" &&
+			chRows[0].source === "quran_foundation" &&
+			chRows[0].style === "Murattal" &&
+			chRows[0].qirat === "Hafs" &&
+			chRows[1].id === 100001 &&
+			chRows[1].source === "mp3quran" &&
+			chRows[1].name === "Ibrahim Al-Akdar",
+	);
+	const mp3Reciters = await get("/quran/audio/chapter-reciters?source=mp3quran");
+	check(
+		"chapter-reciters source filter",
+		mp3Reciters.status === 200 && (mp3Reciters.json?.data ?? []).length === 1 && mp3Reciters.json.data[0].id === 100001,
 	);
 	const chapterAudio = await get("/quran/audio/chapter/1?reciter=4&segments=1");
 	const ch = chapterAudio.json?.data;
@@ -260,6 +315,47 @@ try {
 		"chapter audio defaults to no segments request",
 		chapterNoSegments.status === 200 && defaultChapterRequest === "GET /content/api/v4/chapter_recitations/4/1",
 		defaultChapterRequest,
+	);
+
+	const mp3Chapter = await get("/quran/audio/chapter/1?reciter=100001");
+	check(
+		"MP3Quran chapter audio constructs CDN URL",
+		mp3Chapter.status === 200 &&
+			mp3Chapter.json?.data?.audio_url === "https://cdn.mp3quran.net/audio/ibrahim-akhdar/r1/001.mp3" &&
+			mp3Chapter.json?.data?.provider === "mp3quran" &&
+			mp3Chapter.json?.data?.reciter_id === 100001,
+	);
+	const mp3Unavailable = await get("/quran/audio/chapter/2?reciter=100001");
+	check(
+		"MP3Quran unavailable surah returns 404",
+		mp3Unavailable.status === 404 && mp3Unavailable.json?.error?.message === "AUDIO_NOT_FOUND",
+	);
+
+	// Larger QuranicAudio qari catalogue
+	const qaris = await get("/quran/audio/qaris");
+	const qariRows = qaris.json?.data ?? [];
+	check(
+		"GET /quran/audio/qaris returns larger catalogue",
+		qaris.status === 200 &&
+			qariRows.length === 2 &&
+			qariRows[0].id === 7 &&
+			qariRows[0].audio_type === "chapter" &&
+			qariRows[0].home === true &&
+			qariRows[0].provider === "quran_foundation",
+	);
+	const qarisHome = await get("/quran/audio/qaris?home=1");
+	check(
+		"qari home filter keeps only home qaris",
+		qarisHome.status === 200 && (qarisHome.json?.data ?? []).length === 1 && qarisHome.json.data[0].id === 7,
+	);
+	const qari = await get("/quran/audio/qaris/176");
+	check("GET /quran/audio/qaris/:id", qari.status === 200 && qari.json?.data?.id === 176);
+	const qariAudio = await get("/quran/audio/qaris/7/chapter/1");
+	check(
+		"qari full-surah audio uses chapter_recitations URL",
+		qariAudio.status === 200 &&
+			qariAudio.json?.data?.audio_url === "https://download.quranicaudio.com/qdc/mishari_alafasy/1.mp3" &&
+			qariAudio.json?.data?.reciter_id === 7,
 	);
 
 	// Raw resource endpoints now expose provider lists (previously returned [])
