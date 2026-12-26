@@ -311,37 +311,59 @@ the adhkar reminder pass is gated to every 10th minute. Two alerts per prayer:
 ### Full adhan audio playback
 
 The "Time to pray" screen can stream real full-adhan recordings from
-`GET /prayer/adhan` (public, no auth). The catalogue currently has **3
-CC0-licensed MP3 recordings** verified from Wikimedia Commons on 26 Dec 2026:
+`GET /prayer/adhan` (public, no auth). The catalogue currently has **15
+open-licensed / public-domain MP3 recordings** from Wikimedia Commons and the
+Internet Archive, verified on 26 Dec 2026:
 
-- `aaqib-azeez-adhan` — Adhan by Aaqib Azeez (~86.5 s)
-- `beautiful-adhan` — Beautiful Adhan, contributor Adam-synagda (~154 s)
-- `adhan-announcement` — Adhan (short recording), contributor Aishatu98 (~42.1 s)
+| ID | Recording | Credit | Length |
+|---|---|---|---|
+| `aaqib-azeez-adhan` | Adhan by Aaqib Azeez | Aaqib Azeez; uploaded by Atcovi | ~86.5 s |
+| `beautiful-adhan` | Beautiful Adhan | Adam-synagda | ~154 s |
+| `adhan-announcement` | Adhan (short recording) | Aishatu98 | ~42.1 s |
+| `prophets-mosque-adhan` | Call to Prayer from the Prophet's Mosque | ejaz215 (Freesound 33937) | ~186.6 s |
+| `azan-andrewler` | Adhan (Andrewler recording) | Andrewler | ~183.5 s |
+| `hassan-ii-mosque-adhan` | Adhan at Hassan II Mosque, Casablanca | Fraguando | ~175.7 s |
+| `nigeria-call-to-prayer` | Call to Prayer from Nigeria | Isaacayodele32 | ~64.9 s |
+| `sabah-fakhry-adhan` | Adhan by Sabah Fakhri | Sabah Fakhri | ~158.2 s |
+| `mecca-adhan-1885` | Adhan Recorded in Mecca (1885, historical) | Christiaan Snouck Hurgronje | ~90.1 s |
+| `azaan-mahur` | Azaan in Dastgah Mahur | Saeed Hatamzadeh-Varmazyar | ~168 s |
+| `doha-fajr-adhan` | Fajr Adhan — Doha, Qatar | Doha, Qatar (Internet Archive) | ~217.2 s |
+| `doha-dhuhr-adhan` | Dhuhr Adhan — Doha, Qatar | Doha, Qatar (Internet Archive) | ~178.9 s |
+| `doha-asr-adhan` | Asr Adhan — Doha, Qatar | Doha, Qatar (Internet Archive) | ~187.5 s |
+| `doha-maghrib-adhan` | Maghrib Adhan — Doha, Qatar | Doha, Qatar (Internet Archive) | ~198.7 s |
+| `doha-isha-adhan` | Isha Adhan — Doha, Qatar | Doha, Qatar (Internet Archive) | ~181 s |
+
+Only three recordings name the reciter in the source (Aaqib Azeez, Sabah Fakhri
+and Saeed Hatamzadeh-Varmazyar); for the rest, the source names the
+recordist/uploader or only the place, and the muezzin is not identified.
 
 Each recording includes `id`, `title`, `reciter`, `contributor`, `description`,
-`format`, `mime_type`, `duration_ms`, `file_size_bytes`, `source_url`,
-`source_file`, `license`, `license_url`, `attribution`, `review_status`,
-`alert_eligible`, `verified_at`, and `audio_url`. The catalogue response also
-includes `review_status: "pending_ustaz_review"`, `review_note`, and
+`format`, `mime_type`, `duration_ms`, `file_size_bytes`, `provider`,
+`source_url`, `source_file`, `source_format`, `transcoded`, `prayer`, `notes`,
+`license`, `license_url`, `attribution`, `review_status`, `alert_eligible`,
+`verified_at`, and `audio_url`. The catalogue response also includes
+`review_status: "pending_ustaz_review"`, `review_note`, and
 `notification_note`.
 
 - `audio_url` is always on the Ilm Nafi API:
   `https://api.ilm-naafi.com/prayer/adhan/<id>/audio`. The Worker proxies the
   verified MP3 source and supports single `Range` requests and `HEAD`, so
-  Flutter can stream, seek and stop playback without calling Wikimedia directly.
-- These are **community-contributed previews**: `alert_eligible` is `false` and
-  `review_status` is `pending_ustaz_review`. They have not been reviewed for
-  tajweed, completeness or suitability for prayer alerts; owner/Ustaz-approved
-  recordings are still required for production alerts.
+  Flutter can stream, seek and stop playback without calling the source directly.
+- These are **open-licensed / public-domain previews**: `alert_eligible` is
+  `false` and `review_status` is `pending_ustaz_review`. Some are CC BY or
+  CC BY-SA, so the app must show the returned `attribution` and `license_url`.
+  They have not been reviewed for tajweed, completeness or suitability for
+  prayer alerts; owner/Ustaz-approved recordings are still required for
+  production alerts.
 - These files are for foreground playback only. Push notifications cannot
   stream a full adhan; the app must bundle the short `salah_before` / `adhan`
   notification sounds as documented in section 9 of
   `docs/DEVELOPER_HANDOFF.md`.
-- Audio is streamed, never stored in D1 or the repo. Attribution and CC0
-  license metadata are returned with every item and must be shown where the
+- Audio is streamed, never stored in D1 or the repo. Attribution, license and
+  source metadata are returned with every item and must be shown where the
   recording is offered.
 
-Local test (22 mocked checks, no network):
+Local test (23 mocked checks, no network):
 `node scripts/check_adhan_local.mjs`.
 
 ### Verification (do not trust these numbers without re-running)
@@ -349,7 +371,7 @@ Local test (22 mocked checks, no network):
 ```bash
 node scripts/check_prayer.mjs      # diffs 144 times against Aladhan
 node scripts/check_ramadan.mjs     # 19 end-to-end checks incl. khatm + auth
-node scripts/check_adhan_local.mjs # 22 mocked adhan catalogue/stream checks
+node scripts/check_adhan_local.mjs # 23 mocked adhan catalogue/stream checks
 ```
 
 Last run: 144/144 prayer times within 3 minutes (77 exact, 65 within 1 min,

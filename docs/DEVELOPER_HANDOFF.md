@@ -331,7 +331,7 @@ Reminder `time` is the user's **local** time, interpreted with `settings.timezon
 | GET | `/prayer/today` | A | Uses saved `prayer` settings + timezone |
 | PUT | `/prayer/settings` | A | See below |
 | GET | `/prayer/ramadan` | P | `lat, lon`; optional `tz`, `date`; returns `suhoor`, `iftar`, `fastingMinutes` |
-| GET | `/prayer/adhan` | P | Full-adhan audio catalogue (3 CC0 recordings, source/license metadata, `audio_url`, review status) |
+| GET | `/prayer/adhan` | P | Full-adhan audio catalogue (15 open-licensed/public-domain recordings, source/license metadata, `audio_url`, review status) |
 | GET | `/prayer/adhan/:id` | P | One recording; `404 ADHAN_AUDIO_NOT_FOUND` |
 | GET/HEAD | `/prayer/adhan/:id/audio` | P | Proxied MP3 stream; optional single `Range` (`206`/`416`); `503 ADHAN_AUDIO_UNAVAILABLE` if source fails |
 
@@ -342,16 +342,23 @@ Asr: `standard`, `hanafi`. High latitude: `none`, `middle_of_night`, `angle_base
 `{ recordings, review_status, review_note, notification_note }`; each
 recording has `id`, `title`, `reciter`, `contributor`, `description`,
 `language`, `format: "mp3"`, `mime_type: "audio/mpeg"`, `duration_ms`,
-`file_size_bytes`, `provider: "wikimedia_commons"`, `source_url`, `source_file`,
-`license: "CC0 1.0"`, `license_url`, `attribution`, `verified_at`,
+`file_size_bytes`, `provider` (`wikimedia_commons` or `internet_archive`),
+`source_url`, `source_file`, `source_format`, `transcoded`, `prayer`, `notes`,
+`license`, `license_url`, `attribution`, `verified_at`,
 `review_status: "pending_ustaz_review"`, `alert_eligible: false`, and
 `audio_url` pointing to `https://api.ilm-naafi.com/prayer/adhan/<id>/audio`.
-The Worker proxies the verified Wikimedia Commons MP3 (with `Range`/`HEAD`) so
-Flutter streams only from the Ilm Nafi API. These 3 recordings are
-community-contributed previews, not reviewed for tajweed/completeness and not
-approved for prayer alerts; owner/Ustaz-approved `audio.mp3`/adhan assets are
-still needed for production alerts and bundled notification sounds. See
-sections 9 and 16.
+The Worker proxies the verified MP3 source (with `Range`/`HEAD`) so Flutter
+streams only from the Ilm Nafi API.
+
+The catalogue has **15** recordings: 3 from Wikimedia Commons (CC0), 7 more
+from Wikimedia Commons under CC BY/CC BY-SA/public domain (including a
+historical 1885 Mecca recording), and 5 Doha, Qatar field recordings
+(Public Domain Mark 1.0) from Internet Archive. Only three name the reciter in
+the source (Aaqib Azeez, Sabah Fakhri, Saeed Hatamzadeh-Varmazyar); the others
+name the recordist/uploader or place, not the muezzin. All are previews, not
+reviewed for tajweed/completeness and not approved for prayer alerts;
+owner/Ustaz-approved `audio.mp3`/adhan assets are still needed for production
+alerts and bundled notification sounds. See sections 9 and 16.
 
 `PUT /prayer/settings` body:
 
@@ -561,8 +568,8 @@ The 30-minute reminder should play a **voice recording**, not a chime.
 - **Full adhan / long audio:** notification sounds cannot play a multi-minute adhan. The app must play the full audio itself (foreground, or a platform-specific alarm flow). The push can carry only a short sound.
 - **Silent mode:** on iOS, playing sound while the phone is on silent requires Apple's **Critical Alerts** entitlement (request from Apple) or in-app playback. Android uses the channel importance and Do Not Disturb rules.
 - Suggested assets: `salah_before.mp3` (Android, <30 s), `salah_before.caf` (iOS, <30 s), full adhan file for in-app playback.
-- **Preview catalogue (26 Dec 2026):** `GET /prayer/adhan` now serves 3 real CC0 MP3 recordings from Wikimedia Commons through `/prayer/adhan/:id/audio` for the foreground "Time to pray" screen, with attribution, `review_status: "pending_ustaz_review"` and `alert_eligible: false`. These are community-contributed previews, not approved mosque/Ustaz recordings, and they do not replace bundled notification sounds.
-- **TODO:** the owner still supplies the approved reminder MP3, the final adhan audio for alerts/playback if different from the CC0 previews, and the desired wording.
+- **Preview catalogue (26 Dec 2026):** `GET /prayer/adhan` now serves 15 open-licensed/public-domain MP3 recordings (Wikimedia Commons + Internet Archive) through `/prayer/adhan/:id/audio` for the foreground "Time to pray" screen, with attribution, license links, `review_status: "pending_ustaz_review"` and `alert_eligible: false`. These are preview recordings, not approved mosque/Ustaz recordings, and they do not replace bundled notification sounds.
+- **TODO:** the owner still supplies the approved reminder MP3, the final adhan audio for alerts/playback if different from the preview catalogue, and the desired wording.
 
 ### Testing
 Real devices are required (simulators do not receive push). Test Android 10/13/15 and iOS 16/18, in foreground, background and terminated states, with silent mode and battery saver on/off.
@@ -645,7 +652,7 @@ npm run typecheck
 node scripts/check_moderation_unit.mjs   # 36 mocked moderation checks, no network
 node scripts/check_push_unit.mjs         # 18 mocked FCM push checks, no network
 node scripts/check_murajaah_local.mjs    # 26 mocked Ghost Muraja'ah checks, no network
-node scripts/check_adhan_local.mjs       # 22 mocked adhan catalogue/stream checks, no network
+node scripts/check_adhan_local.mjs       # 23 mocked adhan catalogue/stream checks, no network
 node scripts/check_fixes_local.mjs       # 30 local integration checks (Node 22.5+; email links, devices, adhkar timezone)
 node scripts/check_content.mjs           # 71 live content checks against the API
 node scripts/check_hadith_api.mjs        # hadith integrity checks
@@ -656,7 +663,7 @@ node scripts/check_ramadan.mjs           # 19 end-to-end checks incl. khatm + au
 Notes:
 - `check_content.mjs`, `check_hadith_api.mjs`, `check_prayer.mjs` and `check_ramadan.mjs` hit the **live production API**. Run them deliberately, not in a tight loop.
 - `check_ramadan.mjs` creates and cleans up a test account.
-- Last recorded results (26 Dec 2026): content 71/71, prayer 144/144, Ramadan 19/19, moderation unit 36/36, push unit 18/18, Muraja'ah local 26/26, adhan audio local 22/22, Quran audio local 30/30, library navigation 8/8, local fixes integration 30/30. Live Muraja'ah smoke on Al-Fatihah returned 200 in ~5 s; correct recitation produced two ASR candidate word differences (نستعين heard as نستعيم; final word truncated), which are expected Whisper limitations for Ustaz to review.
+- Last recorded results (26 Dec 2026): content 71/71, prayer 144/144, Ramadan 19/19, moderation unit 36/36, push unit 18/18, Muraja'ah local 26/26, adhan audio local 23/23, Quran audio local 30/30, library navigation 8/8, local fixes integration 30/30. Live Muraja'ah smoke on Al-Fatihah returned 200 in ~5 s; correct recitation produced two ASR candidate word differences (نستعين heard as نستعيم; final word truncated), which are expected Whisper limitations for Ustaz to review.
 - Importer/refresh scripts are in `worker/scripts/` (`import_quranenc.py`, `import_hadeethenc.py`, `import_hadith.py`, `apply_sql.mjs`, `fix_duplicate_hadith_ids.py`).
 
 ---
@@ -834,7 +841,7 @@ Required order of work:
 | Area | Status / risk |
 |---|---|
 | Native push (FCM/APNs) | **Backend implemented 24 Dec 2026** (device registry + FCM HTTP v1 sender). Remaining: Firebase project/credentials (`FCM_SERVICE_ACCOUNT_JSON`), APNs setup, Flutter integration, sound assets, real-device test. |
-| Adhan playback audio | **Prototype catalogue live 26 Dec 2026:** 3 real CC0 MP3 recordings from Wikimedia Commons streamed via `/prayer/adhan/:id/audio` with attribution and Range support. Status is `pending_ustaz_review` / `alert_eligible: false`; community previews are not approved for prayer alerts. Owner/Ustaz-approved adhan audio and bundled notification sounds remain needed. Flutter player UI is not in this repo. |
+| Adhan playback audio | **Prototype catalogue live 26 Dec 2026:** 15 open-licensed/public-domain MP3 recordings (Wikimedia Commons + Internet Archive) streamed via `/prayer/adhan/:id/audio` with attribution and Range support. Status is `pending_ustaz_review` / `alert_eligible: false`; previews are not approved for prayer alerts. Only three name the reciter in the source; most identify the recordist/uploader or place. Owner/Ustaz-approved adhan audio and bundled notification sounds remain needed. Flutter player UI is not in this repo. |
 | Flutter repository | Not in this workspace; needed for the frontend work. |
 | AI chat endpoint | Does not exist. The `ai/` pipeline is a scaffold; training is paused. |
 | AI moderation integration | The filter is ready; it must be called on input/output once the AI route exists. |

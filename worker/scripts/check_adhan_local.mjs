@@ -122,9 +122,9 @@ try {
 	check("catalog returns 200", catalog.res.status === 200);
 	check("catalog uses API envelope", catalog.json?.success === true && Array.isArray(catalog.json?.data?.recordings));
 	const recordings = catalog.json?.data?.recordings ?? [];
-	check("catalog lists three real recordings", recordings.length === 3, `got ${recordings.length}`);
+	check("catalog lists fifteen real recordings", recordings.length === 15, `got ${recordings.length}`);
 	check(
-		"catalog metadata is complete and CC0",
+		"catalog metadata is complete",
 		recordings.every(
 			(item) =>
 				item.id &&
@@ -133,21 +133,35 @@ try {
 				item.mime_type === "audio/mpeg" &&
 				item.duration_ms > 0 &&
 				item.file_size_bytes > 0 &&
-				item.license === "CC0 1.0" &&
-				item.license_url === "https://creativecommons.org/publicdomain/zero/1.0/" &&
-				item.source_url.startsWith("https://commons.wikimedia.org/wiki/File:") &&
+				typeof item.license === "string" &&
+				item.license.length > 0 &&
+				/^https:\/\//.test(item.license_url) &&
+				/^https:\/\/(commons\.wikimedia\.org\/wiki\/File:|archive\.org\/details\/)/.test(item.source_url) &&
 				item.attribution &&
-				item.provider === "wikimedia_commons" &&
+				["wikimedia_commons", "internet_archive"].includes(item.provider) &&
+				typeof item.transcoded === "boolean" &&
+				(item.prayer === null || ["fajr", "dhuhr", "asr", "maghrib", "isha"].includes(item.prayer)) &&
+				item.notes &&
 				item.verified_at === "2026-12-26",
 		),
 	);
 	check(
-		"catalog exposes API stream URLs and no upstream URLs",
-		recordings.every(
-			(item) =>
-				item.audio_url === `${API}/prayer/adhan/${item.id}/audio` &&
-				!("upstream_url" in item),
-		),
+		"catalog includes named reciters and Qatar prayer recordings",
+		recordings.some((item) => item.reciter === "Aaqib Azeez") &&
+			recordings.some((item) => item.reciter === "Sabah Fakhri") &&
+			recordings.some((item) => item.reciter === "Saeed Hatamzadeh-Varmazyar") &&
+			["fajr", "dhuhr", "asr", "maghrib", "isha"].every((prayer) =>
+				recordings.some((item) => item.prayer === prayer && item.provider === "internet_archive"),
+			),
+	);
+	check(
+		"catalog has unique IDs and no upstream URLs",
+		new Set(recordings.map((item) => item.id)).size === recordings.length &&
+			recordings.every(
+				(item) =>
+					item.audio_url === `${API}/prayer/adhan/${item.id}/audio` &&
+					!("upstream_url" in item),
+			),
 	);
 	check(
 		"catalog marks recordings pending review and not alert-eligible",
@@ -199,7 +213,7 @@ try {
 	);
 
 	upstreamCalls.length = 0;
-	const ranged = await request("/prayer/adhan/beautiful-adhan/audio", { headers: { Range: "bytes=100-199" } });
+	const ranged = await request("/prayer/adhan/azaan-mahur/audio", { headers: { Range: "bytes=100-199" } });
 	check(
 		"single byte range is forwarded and preserved",
 		ranged.res.status === 206 &&
@@ -211,16 +225,19 @@ try {
 	check(
 		"transcoded OGG source maps to its verified MP3 URL",
 		upstreamCalls[0]?.url ===
-			"https://upload.wikimedia.org/wikipedia/commons/transcoded/b/b0/Beautiful_adhan.ogg/Beautiful_adhan.ogg.mp3",
+			"https://upload.wikimedia.org/wikipedia/commons/transcoded/a/ae/AzaanMaahur.ogg/AzaanMaahur.ogg.mp3",
 	);
 
 	upstreamCalls.length = 0;
-	const multiRange = await request("/prayer/adhan/adhan-announcement/audio", {
+	const multiRange = await request("/prayer/adhan/doha-fajr-adhan/audio", {
 		headers: { Range: "bytes=0-1,4-5" },
 	});
 	check(
 		"multi-range request is not forwarded (full 200 returned)",
-		multiRange.res.status === 200 && upstreamCalls[0]?.range === null,
+		multiRange.res.status === 200 &&
+			upstreamCalls[0]?.range === null &&
+			upstreamCalls[0]?.url ===
+				"https://archive.org/download/adhan.recordings.from.doha.qatar/Adhan_Doha_Qatar_01_Fajr_Adhan.mp3",
 	);
 
 	upstreamCalls.length = 0;
