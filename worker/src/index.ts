@@ -17,6 +17,7 @@ import { hadeethEncRoutes } from "./routes/hadeethenc";
 import { quranEncRoutes } from "./routes/quranenc";
 import { scholarshipRoutes } from "./routes/scholarships";
 import { khatmRoutes, prayerRoutes } from "./routes/prayer";
+import { adhanRoutes } from "./routes/adhan";
 import { healthRoutes } from "./routes/health";
 import { notificationRoutes } from "./routes/notifications";
 import { passkeyRoutes } from "./routes/passkeys";
@@ -59,7 +60,8 @@ const cors: MiddlewareHandler<AppEnv> = async (c, next) => {
 		c.header("Access-Control-Allow-Origin", origin);
 		c.header("Vary", "Origin");
 		c.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-		c.header("Access-Control-Allow-Headers", "Authorization, Content-Type");
+		c.header("Access-Control-Allow-Headers", "Authorization, Content-Type, Range, If-Range");
+		c.header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Type");
 		c.header("Access-Control-Max-Age", "86400");
 		if (c.req.method === "OPTIONS") {
 			return c.body(null, 204);
@@ -92,6 +94,8 @@ app.route("/adhkar", adhkarRoutes);
 app.route("/dua", duaRoutes);
 app.route("/hadith", hadithRoutes);
 app.route("/hadeeth-enc", hadeethEncRoutes);
+// More specific than /prayer so the public adhan audio sub-router is matched first.
+app.route("/prayer/adhan", adhanRoutes);
 app.route("/prayer", prayerRoutes);
 app.route("/murajaah", murajaahRoutes);
 app.route("/quran/khatm", khatmRoutes);

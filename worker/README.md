@@ -273,6 +273,9 @@ GET  /prayer/times?lat=&lon=&tz=&date=&method=&asr=&highLat=&elevation=&imsakOff
 GET  /prayer/today                      (auth; uses stored location + timezone)
 PUT  /prayer/settings                   (auth; latitude, longitude, timezone, method, alerts)
 GET  /prayer/ramadan?lat=&lon=&tz=      suhoor (imsak) + iftar (maghrib) + fasting minutes
+GET  /prayer/adhan                     public full-adhan audio catalogue
+GET  /prayer/adhan/:id                 one recording + source/license metadata
+GET  /prayer/adhan/:id/audio           proxied MP3 stream (supports Range/HEAD)
 
 GET    /quran/khatm                     (auth; plan + today's page range + on_track/behind)
 PUT    /quran/khatm                     { targetDays, startDate? }  resets progress
@@ -305,11 +308,48 @@ the adhkar reminder pass is gated to every 10th minute. Two alerts per prayer:
 - Users without a valid timezone are skipped rather than alerted wrongly.
 - Push failures are logged and never break the run.
 
+### Full adhan audio playback
+
+The "Time to pray" screen can stream real full-adhan recordings from
+`GET /prayer/adhan` (public, no auth). The catalogue currently has **3
+CC0-licensed MP3 recordings** verified from Wikimedia Commons on 26 Dec 2026:
+
+- `aaqib-azeez-adhan` — Adhan by Aaqib Azeez (~86.5 s)
+- `beautiful-adhan` — Beautiful Adhan, contributor Adam-synagda (~154 s)
+- `adhan-announcement` — Adhan (short recording), contributor Aishatu98 (~42.1 s)
+
+Each recording includes `id`, `title`, `reciter`, `contributor`, `description`,
+`format`, `mime_type`, `duration_ms`, `file_size_bytes`, `source_url`,
+`source_file`, `license`, `license_url`, `attribution`, `review_status`,
+`alert_eligible`, `verified_at`, and `audio_url`. The catalogue response also
+includes `review_status: "pending_ustaz_review"`, `review_note`, and
+`notification_note`.
+
+- `audio_url` is always on the Ilm Nafi API:
+  `https://api.ilm-naafi.com/prayer/adhan/<id>/audio`. The Worker proxies the
+  verified MP3 source and supports single `Range` requests and `HEAD`, so
+  Flutter can stream, seek and stop playback without calling Wikimedia directly.
+- These are **community-contributed previews**: `alert_eligible` is `false` and
+  `review_status` is `pending_ustaz_review`. They have not been reviewed for
+  tajweed, completeness or suitability for prayer alerts; owner/Ustaz-approved
+  recordings are still required for production alerts.
+- These files are for foreground playback only. Push notifications cannot
+  stream a full adhan; the app must bundle the short `salah_before` / `adhan`
+  notification sounds as documented in section 9 of
+  `docs/DEVELOPER_HANDOFF.md`.
+- Audio is streamed, never stored in D1 or the repo. Attribution and CC0
+  license metadata are returned with every item and must be shown where the
+  recording is offered.
+
+Local test (22 mocked checks, no network):
+`node scripts/check_adhan_local.mjs`.
+
 ### Verification (do not trust these numbers without re-running)
 
 ```bash
 node scripts/check_prayer.mjs      # diffs 144 times against Aladhan
 node scripts/check_ramadan.mjs     # 19 end-to-end checks incl. khatm + auth
+node scripts/check_adhan_local.mjs # 22 mocked adhan catalogue/stream checks
 ```
 
 Last run: 144/144 prayer times within 3 minutes (77 exact, 65 within 1 min,
